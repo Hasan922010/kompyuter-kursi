@@ -1,0 +1,264 @@
+Mavjud “Kompyuter o‘quv markazi CRM tizimi” loyihasida davomad va to‘lov davrini hisoblash logikasini yangilab ber.
+
+MUHIM:
+- Mavjud funksiyalarni buzma.
+- Barcha interface faqat o‘zbek tilida bo‘lsin.
+- Avvalgi davomadlar o‘chib ketmasin.
+- Har bir o‘quvchining barcha oylik davrlari tarix sifatida saqlansin.
+
+1. ASOSIY TALAB
+
+O‘quvchining davomad va to‘lov davri o‘qishga boshlagan sanasidan boshlansin.
+
+Masalan:
+O‘quvchi 05-04-2026 sanada o‘qishni boshlagan bo‘lsa:
+
+1-davr:
+- Boshlanish: 05-04-2026
+- Tugash: 05-05-2026
+
+Shu davr ichida:
+- Davomad kunlari hisoblansin
+- To‘lov shu davr uchun amal qilsin
+- Qarzdorlik shu davrga qarab chiqsin
+
+Keyingi davr:
+- Boshlanish: 05-05-2026
+- Tugash: 05-06-2026
+
+Undan keyingi davr:
+- Boshlanish: 05-06-2026
+- Tugash: 05-07-2026
+
+Ya’ni har oy o‘quvchining boshlagan sanasi asosida yangi oylik davr ochilsin.
+
+2. DAVOMAD DAVRI LOGIKASI
+
+Har bir o‘quvchi uchun “O‘quv davri” tushunchasini qo‘sh.
+
+Har bir davrda quyidagilar bo‘lsin:
+
+- Davr boshlanish sanasi
+- Davr tugash sanasi
+- Shu davrdagi kelgan kunlari
+- Shu davrdagi sababli kelmagan kunlari
+- Shu davrdagi sababsiz kelmagan kunlari
+- Shu davr uchun to‘lov holati
+- Shu davr uchun qarzdorlik
+- Davr holati: Aktiv / Yakunlangan
+
+3. DATABASE O‘ZGARISHLARI
+
+Yangi jadval qo‘sh:
+
+student_periods:
+- id
+- student_id
+- start_date
+- end_date
+- attendance_present_count
+- attendance_excused_count
+- attendance_absent_count
+- required_payment_amount
+- paid_amount
+- debt_amount
+- payment_status
+- status
+- created_at
+- updated_at
+
+payment_status qiymatlari:
+- To‘langan
+- Qisman to‘langan
+- Qarzdor
+- To‘lanmagan
+
+status qiymatlari:
+- Aktiv
+- Yakunlangan
+
+attendance jadvaliga period_id qo‘sh:
+
+attendance:
+- id
+- student_id
+- period_id
+- teacher_id
+- shift_id
+- date
+- status
+- note
+
+payments jadvaliga period_id qo‘sh:
+
+payments:
+- id
+- student_id
+- period_id
+- amount
+- payment_type
+- payment_date
+- note
+- receipt_number
+
+4. AVTOMATIK DAVR YARATISH
+
+O‘quvchi qo‘shilganda avtomatik birinchi davr yaratiladi.
+
+Masalan:
+start_date = 05-04-2026
+end_date = 05-05-2026
+
+Agar bugungi sana keyingi davrga o‘tgan bo‘lsa, tizim avtomatik yangi davr yaratishi kerak.
+
+Masalan:
+1-davr: 05-04-2026 dan 05-05-2026 gacha
+2-davr: 05-05-2026 dan 05-06-2026 gacha
+
+Eski davrlar o‘chmasin, “Yakunlangan” holatida saqlansin.
+
+5. DAVOMAD OLISHDA
+
+Davomad olinayotganda tizim avtomatik aniqlasin:
+
+- O‘quvchi qaysi davrda turibdi
+- Davomad shu aktiv davrga yozilsin
+- period_id avtomatik biriktirilsin
+
+Agar davomad sanasi eski davrga tegishli bo‘lsa:
+- Shu eski davrga yozilsin
+- Eski davr statistikasi yangilansin
+
+Bir kunda bitta o‘quvchiga takroriy davomad yozilmasin.
+
+6. TO‘LOV QILISHDA
+
+To‘lov qilinayotganda tizim avtomatik aktiv davrni topsin.
+
+To‘lov quyidagi tartibda ishlasin:
+
+- To‘lov aktiv davrga yozilsin
+- Agar oldingi davrlarda qarzdorlik bo‘lsa, avval eski qarzdorlik yopilsin
+- Qolgan summa aktiv davrga qo‘shilsin
+- Har bir davrda paid_amount va debt_amount avtomatik yangilansin
+
+Masalan:
+O‘quvchining oylik to‘lovi: 500 000
+
+1-davr qarzi: 200 000
+2-davr to‘lovi: 500 000
+
+O‘quvchi 700 000 to‘lasa:
+- 200 000 eski qarz yopiladi
+- 500 000 aktiv davrga yoziladi
+
+7. O‘QUVCHI KARTASIDA KO‘RINISH
+
+O‘quvchi kartasiga “O‘quv davrlari tarixi” qo‘shilsin.
+
+Jadval ustunlari:
+
+- Davr
+- Kelgan kunlari
+- Sababli kelmagan
+- Sababsiz kelmagan
+- To‘lov summasi
+- To‘langan
+- Qarzdorlik
+- Holat
+
+Masalan:
+05-04-2026 — 05-05-2026 | 18 kun | 2 sababli | 1 sababsiz | 500 000 | 500 000 | 0 | Yakunlangan
+
+8. DASHBOARD VA HISOBOTLAR
+
+Dashboard va Hisobotlarda ham yangi davr logikasi ishlasin.
+
+Hisobotlarda filterlar:
+- Sana oralig‘i
+- O‘quvchi
+- Kurs
+- O‘qituvchi
+- Davr holati
+- To‘lov holati
+
+Hisobotlarda ko‘rinsin:
+- Davr bo‘yicha davomad
+- Davr bo‘yicha to‘lov
+- Davr bo‘yicha qarzdorlik
+- Umumiy davomad tarixi
+- Umumiy to‘lov tarixi
+
+9. DIPLOM VA SERTIFIKAT LOGIKASI
+
+Diplom/Sertifikat hisoblashda barcha davrlardagi kelgan kunlari umumiy hisobga olinsin.
+
+Ya’ni:
+- Avvalgi davrlardagi kelgan kunlari yo‘qolmasin
+- Jami “Keldi” kunlari barcha davrlardan yig‘ilsin
+- 40-44 kun bo‘lsa Sertifikat
+- 60+ kun bo‘lsa va yoshi 14 dan yuqori bo‘lsa Diplom
+- 60+ kun bo‘lsa, lekin yoshi 14 yoki kichik bo‘lsa Sertifikat
+
+10. TO‘XTATILGAN O‘QUVCHI
+
+Agar o‘quvchi holati “To‘xtatilgan” bo‘lsa:
+
+- Yangi davr avtomatik ochilmasin
+- Qarzdorlik ortib bormasin
+- Davomad olinmasin
+
+Agar o‘quvchi “Faol” holatiga qaytarilsa:
+
+- Yangi davr davom ettirilgan sanadan boshlab yaratiladi
+- Eski davrlar saqlanib qoladi
+
+11. INTERFACE
+
+Barcha yangi joylar o‘zbek tilida bo‘lsin.
+
+Matnlar:
+- O‘quv davri
+- Davr boshlanishi
+- Davr tugashi
+- Kelgan kunlari
+- Sababli kelmagan
+- Sababsiz kelmagan
+- To‘lov holati
+- Qarzdorlik
+- Aktiv davr
+- Yakunlangan davr
+
+12. TEST QILISH
+
+Quyidagilarni test qilib chiq:
+
+- O‘quvchi 05-04-2026 sanada qo‘shilganda 05-04-2026 dan 05-05-2026 gacha davr yaratilishi
+- 05-05-2026 dan yangi davr ochilishi
+- Eski davrlar saqlanib qolishi
+- Davomad to‘g‘ri davrga yozilishi
+- To‘lov to‘g‘ri davrga yozilishi
+- Eski qarzdorlik avval yopilishi
+- O‘quvchi kartasida barcha davrlar chiqishi
+- Hisobotlarda davr bo‘yicha ma’lumot chiqishi
+- Diplom/Sertifikat jami davomad asosida hisoblanishi
+- To‘xtatilgan o‘quvchiga yangi davr ochilmasligi
+
+13. NATIJA
+
+Mavjud loyihaga quyidagilarni qo‘sh:
+
+- O‘quv davri logikasi
+- Har oy boshlagan sana asosida yangi davr
+- Davr bo‘yicha davomad
+- Davr bo‘yicha to‘lov
+- Davr bo‘yicha qarzdorlik
+- Avvalgi davrlarni tarixda saqlash
+- O‘quvchi kartasida davrlar tarixi
+- Hisobotlarda davr bo‘yicha hisoblash
+- Diplom/Sertifikatda umumiy davomad hisoblash
+
+Avval mavjud kodni tahlil qil.
+Keyin database migration yoz.
+Keyin davomad, to‘lov, qarzdorlik va hisobot logikasini yangila.
+Oxirida to‘liq test natijasini yoz.

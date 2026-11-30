@@ -1,0 +1,303 @@
+Quyidagini Replit AI ga tashlang:
+
+Mavjud “Kompyuter o‘quv markazi CRM tizimi” loyihasida to‘lov qarzdorligi, davomad hisoboti va ikki smenada o‘qish logikasini qo‘shib ber.
+
+MUHIM:
+- Mavjud funksiyalarni buzma.
+- Barcha interface faqat o‘zbek tilida bo‘lsin.
+- Avval mavjud kodni tahlil qil.
+- Keyin kerakli database o‘zgarishlarini qo‘sh.
+- Oxirida hamma joyini test qilib natijasini yoz.
+
+1. OY OXIRIDAGI QARZ YOKI HAQNI YANGI OYGA O‘TKAZISH
+
+O‘quvchi uchun har bir o‘quv davri yakunlanganda hisob-kitob qilinsin.
+
+Masalan:
+O‘quvchining oylik to‘lovi: 500 000
+Shu oyda to‘lagani: 400 000
+
+Demak:
+- Oy yakunida qarz: 100 000
+- Keyingi oy boshiga qarz sifatida o‘tsin
+
+Yana bir misol:
+O‘quvchining oylik to‘lovi: 500 000
+Shu oyda to‘lagani: 600 000
+
+Demak:
+- Oy yakunida ortiqcha haq: 100 000
+- Keyingi oy boshiga oldindan to‘lov sifatida o‘tsin
+
+Bu kreditga o‘xshab ishlasin:
+- Oldingi oy qarzi yangi oyga qo‘shilsin
+- Oldingi oy ortiqcha to‘lovi yangi oyda kamaytirib hisobga olinsin
+- Hech narsa yo‘qolmasin
+- Har bir davrning hisob-kitobi tarixda saqlansin
+
+2. DAVR HISOB-KITOB MAYDONLARI
+
+student_periods jadvalini quyidagilar bilan yangila:
+
+student_periods:
+- id
+- student_id
+- start_date
+- end_date
+- base_payment_amount
+- previous_debt_amount
+- previous_credit_amount
+- required_payment_amount
+- paid_amount
+- debt_amount
+- credit_amount
+- payment_status
+- status
+- created_at
+- updated_at
+
+Tushuntirish:
+- base_payment_amount: shu oyning asosiy oylik to‘lovi
+- previous_debt_amount: oldingi oydan o‘tgan qarz
+- previous_credit_amount: oldingi oydan o‘tgan ortiqcha to‘lov
+- required_payment_amount: yakuniy to‘lanishi kerak summa
+- paid_amount: shu davrda to‘langan summa
+- debt_amount: qolgan qarz
+- credit_amount: ortiqcha to‘langan summa
+
+Hisoblash:
+required_payment_amount = base_payment_amount + previous_debt_amount - previous_credit_amount
+
+Agar paid_amount < required_payment_amount:
+- debt_amount = required_payment_amount - paid_amount
+- credit_amount = 0
+
+Agar paid_amount > required_payment_amount:
+- credit_amount = paid_amount - required_payment_amount
+- debt_amount = 0
+
+Agar teng bo‘lsa:
+- debt_amount = 0
+- credit_amount = 0
+
+3. YANGI DAVR YARATISHDA OLDINGI QARZNI O‘TKAZISH
+
+Yangi o‘quv davri ochilganda tizim oldingi davrni tekshirsin.
+
+Agar oldingi davrda qarz bo‘lsa:
+- previous_debt_amount ga yozilsin
+
+Agar oldingi davrda ortiqcha to‘lov bo‘lsa:
+- previous_credit_amount ga yozilsin
+
+Masalan:
+Oldingi oy qarz: 100 000
+Yangi oy oylik to‘lov: 500 000
+
+Yangi oyda:
+required_payment_amount = 600 000
+
+Masalan:
+Oldingi oy ortiqcha to‘lov: 100 000
+Yangi oy oylik to‘lov: 500 000
+
+Yangi oyda:
+required_payment_amount = 400 000
+
+4. TO‘LOV QILISH LOGIKASI
+
+To‘lov qilinayotganda:
+- Avval eng eski qarzdor davr yopilsin
+- Keyin aktiv davrga to‘lov yozilsin
+- Ortiqcha summa bo‘lsa credit_amount sifatida saqlansin
+- Har bir to‘lov qaysi davrga tegishli ekanligi payments jadvalida period_id orqali saqlansin
+
+O‘quvchi tanlanganda to‘lov oynasida quyidagilar ko‘rinsin:
+- Joriy davr
+- Oldingi qarz
+- Oldingi ortiqcha to‘lov
+- Shu oy to‘lovi
+- Umumiy to‘lanishi kerak summa
+- To‘langan summa
+- Qolgan qarz
+- Ortiqcha to‘lov
+
+5. O‘QUVCHINING TO‘LIQ DAVOMAD HISOBOTI
+
+Har bir o‘quvchi kartasida “Davomad hisoboti” bo‘limi bo‘lsin.
+
+Bu bo‘limda bitta o‘quvchining barcha kelgan-ketgan kunlari ko‘rinsin.
+
+Jadval ustunlari:
+- Sana
+- Kurs
+- O‘qituvchi
+- Smena
+- Boshlanish vaqti
+- Tugash vaqti
+- Davomad holati
+- Izoh
+
+Davomad holatlari:
+- Keldi
+- Sababli kelmadi
+- Sababsiz kelmadi
+
+Filterlar:
+- Sana
+- Sana oralig‘i
+- Kurs
+- O‘qituvchi
+- Smena
+- Davomad holati
+
+Hisobotda umumiy natija ham chiqsin:
+- Jami kelgan kunlar
+- Jami sababli kelmagan kunlar
+- Jami sababsiz kelmagan kunlar
+- Jami o‘qigan soatlar
+- Jami smena soni
+
+Export:
+- PDF yuklab olish
+- Excel yuklab olish
+- Chop etish
+
+6. BIR KUNDA IKKI SMENADA O‘QISH IMKONIYATI
+
+Ayrim o‘quvchilar bir kunda 4 soat o‘qishi mumkin.
+Ya’ni bitta o‘quvchi bir kunda ikki smenada ham o‘qishi mumkin.
+
+Masalan:
+- 08:00–10:00
+- 10:00–12:00
+
+Bu holatda o‘quvchi shu kuni 4 soat o‘qigan hisoblanadi.
+
+Shuning uchun hozirgi “bir kunda bitta o‘quvchiga faqat bitta davomad” cheklovini o‘zgartir.
+
+Yangi qoida:
+- Bitta o‘quvchi bir kunda bir xil smenada takroriy davomad ololmasin
+- Lekin boshqa smenada davomad olish mumkin bo‘lsin
+
+Ya’ni unique qoida:
+student_id + date + shift_id takrorlanmasin
+
+7. O‘QUVCHIGA BIR NECHTA SMENA BIRIKTIRISH
+
+O‘quvchi qo‘shish va tahrirlashda bitta emas, bir nechta smena tanlash imkoniyati bo‘lsin.
+
+Masalan:
+O‘quvchi quyidagi smenalarda o‘qishi mumkin:
+- 08:00–10:00
+- 10:00–12:00
+
+Database uchun yangi jadval qo‘sh:
+
+student_shifts:
+- id
+- student_id
+- shift_id
+- teacher_id
+- course_id
+- created_at
+
+O‘quvchi ro‘yxatida smenalar vergul bilan ko‘rinsin.
+
+Davomad bo‘limida:
+- O‘qituvchi tanlanganda smenalar chiqsin
+- Smena tanlanganda shu smenaga biriktirilgan faol o‘quvchilar chiqsin
+- Agar o‘quvchi ikki smenaga biriktirilgan bo‘lsa, har ikki smenada ham chiqsin
+
+8. 2 OYLIK KURSNI 1 OYDA TUGATISH LOGIKASI
+
+Agar o‘quvchi bir kunda ikki smenada o‘qisa, uning o‘qigan soatlari va smena soni ko‘proq hisoblanadi.
+
+Diplom/Sertifikat hisoblashda faqat oy sanasiga emas, davomad va o‘qigan soatlar/smenalar soniga ham qaralsin.
+
+Qoida:
+- 1 smena = 2 soat
+- 2 smena = 4 soat
+- Jami o‘qigan smena soni avtomatik hisoblansin
+- Jami o‘qigan soat = smena soni × 2
+
+Sertifikat:
+- Kamida 40 ta smena yoki 80 soat o‘qigan bo‘lsa
+- Yoki avvalgi qoida bo‘yicha 2 oy va 40-44 kun davomad bo‘lsa
+
+Diplom:
+- Kamida 60 ta smena yoki 120 soat o‘qigan bo‘lsa
+- Yoshi 14 dan yuqori bo‘lsa
+- Yoki avvalgi qoida bo‘yicha 3 oy va 60+ kun davomad bo‘lsa
+
+Agar yoshi 14 yoki undan kichik bo‘lsa:
+- 60 ta smena yoki 120 soat bo‘lsa ham Diplom emas, Sertifikat berilsin
+
+9. DAVOMAD STATISTIKASINI YANGILASH
+
+Davomad statistikasi endi ikki xil bo‘lsin:
+
+1) Kun bo‘yicha:
+- Necha kun keldi
+
+2) Smena/soat bo‘yicha:
+- Necha smena o‘qidi
+- Necha soat o‘qidi
+
+Masalan:
+O‘quvchi 1 kunda 2 smenada keldi:
+- Kelgan kun: 1 kun
+- Smena soni: 2 smena
+- O‘qigan soat: 4 soat
+
+10. INTERFACE
+
+Barcha yangi joylar o‘zbek tilida bo‘lsin.
+
+Qo‘shiladigan matnlar:
+- Oldingi qarz
+- Oldingi ortiqcha to‘lov
+- Joriy davr to‘lovi
+- Umumiy to‘lanishi kerak
+- Ortiqcha to‘lov
+- O‘quv davri hisob-kitobi
+- Davomad hisoboti
+- Jami smena
+- Jami soat
+- Bir nechta smena
+- Smenalar
+
+11. TEST QILISH
+
+Quyidagilarni test qilib chiq:
+
+- Oy yakunida qarz yangi oyga o‘tishi
+- Oy yakunida ortiqcha to‘lov yangi oyga o‘tishi
+- Yangi oy required_payment_amount to‘g‘ri hisoblanishi
+- Eski qarzdorlik avval yopilishi
+- O‘quvchi kartasida to‘liq davomad hisoboti chiqishi
+- PDF/Excel export ishlashi
+- Bir o‘quvchi bir kunda ikki smenada davomad olishi
+- Bir xil smenada takroriy davomad yozilmasligi
+- Jami smena va jami soat to‘g‘ri hisoblanishi
+- 2 oylik kursni 1 oyda o‘qigan o‘quvchi sertifikatga chiqishi
+- 60 smena yoki 120 soat va 14 yoshdan yuqori o‘quvchi diplomga chiqishi
+- 14 yosh yoki kichik o‘quvchi diplom emas, sertifikatga chiqishi
+
+12. NATIJA
+
+Mavjud loyihaga quyidagilarni qo‘sh:
+
+- Qarz va ortiqcha to‘lovni yangi oyga o‘tkazish
+- Kreditga o‘xshash davr hisob-kitobi
+- Bitta o‘quvchi uchun to‘liq davomad hisoboti
+- Bir kunda ikki smenada o‘qish
+- O‘quvchiga bir nechta smena biriktirish
+- Smena va soat bo‘yicha hisoblash
+- Diplom/Sertifikat logikasini smena va soat asosida yangilash
+- Barcha CRUD va hisob-kitoblarni test qilish
+
+Avval mavjud kodni tahlil qil.
+Keyin database migration yoz.
+Keyin to‘lov, davomad, smena va sertifikat/diplom logikasini yangila.
+Oxirida test natijasini yoz.

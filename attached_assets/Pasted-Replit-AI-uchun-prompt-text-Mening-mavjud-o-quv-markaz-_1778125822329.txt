@@ -1,0 +1,216 @@
+Replit AI uchun prompt:
+
+```text
+Mening mavjud o‘quv markaz / kurs boshqaruv dasturimga o‘quvchi to‘lovi bo‘yicha quyidagi imkoniyatlarni qo‘sh.
+
+MUHIM:
+Mavjud kodlarni buzma. Faqat to‘lov muddati va o‘quvchiga individual kurs narxi belgilash logicini qo‘sh.
+
+1. O‘QUVCHI TO‘LOV OYI O‘QISH BOSHLANGAN SANADAN HISOBLANSIN
+
+Har bir o‘quvchi qaysi sanadan o‘qishni boshlasa, uning bir oylik to‘lovi o‘sha sanadan keyingi oyning aynan shu sanasigacha amal qilsin.
+
+Masalan:
+
+O‘quvchi o‘qishni 10-05-2026 sanadan boshladi.
+
+Demak:
+- 1-to‘lov davri: 10-05-2026 dan 10-06-2026 gacha
+- 2-to‘lov davri: 10-06-2026 dan 10-07-2026 gacha
+- 3-to‘lov davri: 10-07-2026 dan 10-08-2026 gacha
+
+Agar o‘quvchi 25-05-2026 sanadan boshlasa:
+
+- 1-to‘lov davri: 25-05-2026 dan 25-06-2026 gacha
+- 2-to‘lov davri: 25-06-2026 dan 25-07-2026 gacha
+
+TALAB:
+- To‘lov muddati kalendar oyning 1-kunidan hisoblanmasin
+- Har bir o‘quvchi uchun to‘lov davri uning o‘qish boshlagan sanasidan hisoblansin
+- Keyingi oyning o‘sha sanasidan yangi to‘lov davri boshlansin
+- Yangi davr boshlanganda o‘quvchidan yangi oylik to‘lov talab qilinsin
+
+2. O‘QUVCHI MA’LUMOTIGA O‘QISH BOSHLANGAN SANA QO‘SHISH
+
+O‘quvchi qo‘shish yoki tahrirlash oynasiga quyidagi maydonni qo‘sh:
+
+- O‘qishni boshlagan sana
+
+Bu sana majburiy bo‘lsin.
+
+Agar eski o‘quvchilarda bu sana bo‘lmasa:
+- Ular uchun default qiymat sifatida ro‘yxatdan o‘tgan sana yoki bugungi sana qo‘yilsin
+- Lekin admin keyin uni tahrirlashi mumkin bo‘lsin
+
+3. HAR BIR O‘QUVCHI UCHUN INDIVIDUAL KURS NARXI
+
+Har bir o‘quvchi uchun kurs to‘lovi kelishuv asosida alohida belgilanishi mumkin bo‘lsin.
+
+Masalan:
+
+Kursning umumiy narxi: 500 000 so‘m
+
+Lekin:
+- Ali uchun: 450 000 so‘m
+- Vali uchun: 500 000 so‘m
+- Hasan uchun: 600 000 so‘m
+
+TALAB:
+O‘quvchi qo‘shish yoki tahrirlash oynasida quyidagi maydon bo‘lsin:
+
+- O‘quvchi uchun oylik kurs narxi
+
+Ishlash tartibi:
+
+- Agar o‘quvchiga individual narx belgilansa, to‘lov shu narx bo‘yicha hisoblanadi
+- Agar individual narx belgilanmasa, kursning asosiy narxi ishlatiladi
+- O‘quvchining to‘lov qarzi, to‘langan summasi va qoldig‘i shu individual narx asosida hisoblanadi
+
+4. TO‘LOV HISOBLASH LOGICI
+
+Har bir o‘quvchi uchun oylik to‘lov quyidagicha hisoblanadi:
+
+- startDate = o‘quvchi o‘qishni boshlagan sana
+- monthlyFee = o‘quvchiga belgilangan individual narx yoki kurs narxi
+- paymentPeriodStart = startDate yoki keyingi oyning shu sanasi
+- paymentPeriodEnd = keyingi oyning shu sanasi
+
+To‘lov davrlari o‘quvchiga alohida bo‘lishi kerak.
+
+Masalan:
+
+O‘quvchi:
+- Boshlagan sana: 12-05-2026
+- Oylik narx: 400 000 so‘m
+
+Davrlar:
+1. 12-05-2026 dan 12-06-2026 gacha — 400 000 so‘m
+2. 12-06-2026 dan 12-07-2026 gacha — 400 000 so‘m
+3. 12-07-2026 dan 12-08-2026 gacha — 400 000 so‘m
+
+5. TO‘LOV HOLATI
+
+O‘quvchi kartasi yoki jadvalida quyidagilar ko‘rinsin:
+
+- O‘qishni boshlagan sana
+- Joriy to‘lov davri
+- Oylik to‘lov summasi
+- To‘langan summa
+- Qolgan qarz
+- Keyingi to‘lov sanasi
+- To‘lov holati:
+  - To‘langan
+  - Qisman to‘langan
+  - Qarzdor
+  - Muddati o‘tgan
+
+6. BACKEND TALABLARI
+
+Backendda to‘lov davrini o‘quvchining boshlagan sanasi asosida hisoblaydigan logic yoz.
+
+Kerak bo‘lsa quyidagi fieldlarni qo‘sh:
+
+students:
+- start_date
+- custom_monthly_fee
+
+courses:
+- monthly_fee
+
+payments:
+- student_id
+- course_id
+- amount
+- payment_date
+- period_start
+- period_end
+- note
+
+To‘lov qo‘shilganda:
+- Qaysi davr uchun to‘lov qilinayotganini saqlasin
+- To‘lov summasi o‘sha o‘quvchining individual narxi asosida tekshirilsin
+- To‘lov davri noto‘g‘ri hisoblanmasin
+
+7. FRONTEND TALABLARI
+
+O‘quvchi qo‘shish / tahrirlash oynasida:
+
+- O‘qishni boshlagan sana
+- Individual oylik kurs narxi
+
+To‘lov qo‘shish oynasida:
+
+- O‘quvchi tanlanganda avtomatik chiqsin:
+  - O‘quvchining oylik to‘lovi
+  - Joriy to‘lov davri
+  - Keyingi to‘lov sanasi
+  - Qolgan qarz
+- Foydalanuvchi to‘lovni kiritganda shu davrga yozilsin
+
+8. MAXSUS HOLATLAR
+
+Oy kunlari har xil bo‘lganda ham to‘g‘ri ishlasin.
+
+Masalan:
+O‘quvchi 31-yanvarda boshlagan bo‘lsa:
+- Keyingi davr 28-fevral yoki 29-fevralga mos tushsin
+- Keyingi oylarda imkon qadar o‘sha sanaga qaytsin
+
+Masalan:
+31-01-2026 dan:
+- 31-01-2026 dan 28-02-2026 gacha
+- 28-02-2026 dan 31-03-2026 gacha yoki tizimda aniq tanlangan algoritm bo‘yicha izchil ishlasin
+
+Bu joyda bitta aniq va barqaror algoritm tanla va kodda comment bilan tushuntir.
+
+9. VALIDATSIYA
+
+- O‘qishni boshlagan sana majburiy
+- Individual kurs narxi 0 dan katta bo‘lishi kerak
+- Individual narx kiritilmasa, kurs narxi ishlatiladi
+- To‘lov summasi manfiy bo‘lmasin
+- To‘lov davri noto‘g‘ri chiqmasin
+- Bir davr uchun ortiqcha to‘lov bo‘lsa, oldindan to‘lov yoki balans sifatida hisobga olish imkonini tekshir
+
+10. TEST MISOLLAR
+
+Quyidagilarni tekshir:
+
+Test 1:
+Boshlanish sanasi: 10-05-2026
+Narx: 500 000
+Natija:
+10-05-2026 dan 10-06-2026 gacha 1-davr
+
+Test 2:
+Boshlanish sanasi: 25-05-2026
+Narx: 450 000
+Natija:
+25-05-2026 dan 25-06-2026 gacha 1-davr
+
+Test 3:
+Kurs narxi: 500 000
+O‘quvchi individual narxi: 400 000
+Natija:
+To‘lov 400 000 bo‘yicha hisoblanadi
+
+Test 4:
+O‘quvchida individual narx yo‘q
+Kurs narxi: 500 000
+Natija:
+To‘lov 500 000 bo‘yicha hisoblanadi
+
+11. NATIJA
+
+Oxirida menga quyidagilarni yozib ber:
+
+- Qaysi fayllar o‘zgartirildi
+- O‘quvchi to‘lov davri qanday hisoblanadi
+- Individual kurs narxi qanday ishlaydi
+- Database schema yoki migration o‘zgarishlari
+- Test natijalari
+- Loyihani ishga tushirish komandalarini yoz
+```
+
+```
+```

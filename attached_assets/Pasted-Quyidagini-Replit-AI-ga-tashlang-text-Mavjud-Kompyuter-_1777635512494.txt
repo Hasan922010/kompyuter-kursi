@@ -1,0 +1,100 @@
+Quyidagini **Replit AI** ga tashlang:
+
+```text
+Mavjud “Kompyuter o‘quv markazi CRM tizimi” loyihasida barcha narx va summa maydonlarini o‘qishga qulay qilib formatlab ber.
+
+TALAB:
+Narx yoki summa yozilganda 500000 ko‘rinishida emas, 500 000 ko‘rinishida chiqsin.
+
+Masalan:
+- 500000 → 500 000
+- 1500000 → 1 500 000
+- 25000000 → 25 000 000
+
+1. QAYERLARDA ISHLASIN
+
+Quyidagi barcha joylarda summa formatlansin:
+
+- Kurs oylik to‘lov summasi
+- To‘lov summasi
+- Qarzdorlik summasi
+- Xarajat summasi
+- Dashboarddagi jami to‘lovlar
+- Dashboarddagi jami xarajatlar
+- Dashboarddagi sof foyda
+- Hisobotlardagi barcha summalar
+- Kvitansiyadagi summa
+- Diplom/Sertifikatga aloqador to‘lov summalari bo‘lsa
+- Barcha jadval va kartalarda ko‘rinadigan narxlar
+
+2. INPUTDA YOZISH LOGIKASI
+
+Foydalanuvchi summa inputiga raqam yozganda avtomatik formatlansin.
+
+Masalan:
+Foydalanuvchi yozadi:
+500000
+
+Inputda ko‘rinsin:
+500 000
+
+Foydalanuvchi yozadi:
+1500000
+
+Inputda ko‘rinsin:
+1 500 000
+
+3. DATABASE LOGIKASI
+
+Database’ga summa formatlangan matn sifatida emas, oddiy raqam sifatida saqlansin.
+
+Masalan:
+Inputda: 1 500 000
+Database’da: 1500000
+
+Buning uchun:
+- Ko‘rsatishda format ishlat
+- Saqlashdan oldin bo‘sh joylarni olib tashla
+- Hisob-kitoblarda faqat number qiymat bilan ishlagin
+
+4. FORMAT FUNKSIYA
+
+Bitta umumiy helper funksiya yarat:
+
+formatMoney(value)
+
+Natija:
+- 500000 → 500 000
+- 1500000 → 1 500 000
+
+Yana bitta helper funksiya yarat:
+
+parseMoney(value)
+
+Natija:
+- "500 000" → 500000
+- "1 500 000" → 1500000
+
+5. VALIDATSIYA
+
+- Summa inputiga faqat raqam kiritilsin
+- Harf kiritilmasin
+- Manfiy summa kiritilmasin
+- Bo‘sh summa bo‘lsa, o‘zbekcha xabar chiqsin
+- Xatolik xabarlari o‘zbek tilida bo‘lsin
+
+6. NATIJA
+
+Mavjud loyihani buzmasdan quyidagilarni qo‘sh:
+
+- Barcha summa inputlari avtomatik 500 000 formatda ko‘rinsin
+- Barcha summa ko‘rinadigan joylar 500 000 formatda chiqsin
+- Database’da qiymatlar oddiy number bo‘lib saqlansin
+- To‘lov, xarajat, qarzdorlik va hisobot hisob-kitoblari buzilmasin
+- Kvitansiyada summa chiroyli formatda chiqsin
+
+Avval loyihada summa ishlatilgan barcha joylarni top.
+Keyin umumiy formatMoney va parseMoney funksiyalarini yarat.
+Keyin barcha kerakli input, jadval, karta va hisobotlarga qo‘llab chiq.
+Oxirida test qilib, natijasini yoz.
+```

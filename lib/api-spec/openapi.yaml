@@ -1,0 +1,2268 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Kompyuter O'quv Markazi CRM API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Authentication
+  - name: courses
+    description: Kurslar
+  - name: teachers
+    description: O'qituvchilar
+  - name: students
+    description: O'quvchilar
+  - name: attendance
+    description: Davomad
+  - name: payments
+    description: To'lovlar
+  - name: expenses
+    description: Xarajatlar
+  - name: reports
+    description: Hisobotlar
+  - name: certificates
+    description: Diplom va Sertifikatlar
+  - name: settings
+    description: Sozlanmalar
+  - name: Storage
+    description: Object storage upload and serving endpoints.
+  - name: dashboard
+    description: Dashboard
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Tizimga kirish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Muvaffaqiyatli kirish
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Noto'g'ri login yoki parol
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Joriy foydalanuvchi
+      responses:
+        "200":
+          description: Foydalanuvchi ma'lumotlari
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Tizimdan chiqish
+      responses:
+        "200":
+          description: Muvaffaqiyatli chiqish
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Dashboard statistikalari
+      responses:
+        "200":
+          description: Statistika ma'lumotlari
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/upcoming-payments:
+    get:
+      operationId: getUpcomingPayments
+      tags: [dashboard]
+      summary: Yaqin to'lovlar (10 kun ichida)
+      responses:
+        "200":
+          description: To'lov qilishi kerak bo'lgan o'quvchilar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UpcomingPayment"
+
+  /courses:
+    get:
+      operationId: getCourses
+      tags: [courses]
+      summary: Kurslar ro'yxati
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Kurslar ro'yxati
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoursesListResponse"
+    post:
+      operationId: createCourse
+      tags: [courses]
+      summary: Yangi kurs qo'shish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseBody"
+      responses:
+        "201":
+          description: Kurs yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+
+  /courses/{id}:
+    get:
+      operationId: getCourse
+      tags: [courses]
+      summary: Kurs ma'lumotlari
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Kurs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+    put:
+      operationId: updateCourse
+      tags: [courses]
+      summary: Kursni yangilash
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseBody"
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+    delete:
+      operationId: deleteCourse
+      tags: [courses]
+      summary: Kursni o'chirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: O'chirildi
+
+  /teachers:
+    get:
+      operationId: getTeachers
+      tags: [teachers]
+      summary: O'qituvchilar ro'yxati
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: O'qituvchilar ro'yxati
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeachersListResponse"
+    post:
+      operationId: createTeacher
+      tags: [teachers]
+      summary: Yangi o'qituvchi qo'shish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTeacherBody"
+      responses:
+        "201":
+          description: O'qituvchi yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Teacher"
+
+  /teachers/{id}:
+    get:
+      operationId: getTeacher
+      tags: [teachers]
+      summary: O'qituvchi ma'lumotlari
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: O'qituvchi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Teacher"
+    put:
+      operationId: updateTeacher
+      tags: [teachers]
+      summary: O'qituvchini yangilash
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTeacherBody"
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Teacher"
+    delete:
+      operationId: deleteTeacher
+      tags: [teachers]
+      summary: O'qituvchini o'chirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: O'chirildi
+
+  /students:
+    get:
+      operationId: getStudents
+      tags: [students]
+      summary: O'quvchilar ro'yxati
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: courseId
+          in: query
+          schema:
+            type: integer
+        - name: teacherId
+          in: query
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: O'quvchilar ro'yxati
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentsListResponse"
+    post:
+      operationId: createStudent
+      tags: [students]
+      summary: Yangi o'quvchi qo'shish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentBody"
+      responses:
+        "201":
+          description: O'quvchi yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+
+  /students/{id}:
+    get:
+      operationId: getStudent
+      tags: [students]
+      summary: O'quvchi ma'lumotlari
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: O'quvchi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+    put:
+      operationId: updateStudent
+      tags: [students]
+      summary: O'quvchini yangilash
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentBody"
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+    delete:
+      operationId: deleteStudent
+      tags: [students]
+      summary: O'quvchini o'chirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: O'chirildi
+
+  /attendance:
+    get:
+      operationId: getAttendance
+      tags: [attendance]
+      summary: Davomad ro'yxati
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: teacherId
+          in: query
+          schema:
+            type: integer
+        - name: shift
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Davomad
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttendanceRecord"
+    post:
+      operationId: saveAttendance
+      tags: [attendance]
+      summary: Davomadni saqlash
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveAttendanceBody"
+      responses:
+        "200":
+          description: Saqlandi
+
+  /attendance/missing-days:
+    get:
+      operationId: getAttendanceMissingDays
+      tags: [attendance]
+      summary: Davomat qilinmagan kunlar
+      parameters:
+        - name: teacherId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: shift
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+            description: "Oy formati: YYYY-MM"
+      responses:
+        "200":
+          description: Qilinmagan kunlar ro'yxati
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  missingDays:
+                    type: array
+                    items:
+                      type: string
+                  studentCount:
+                    type: integer
+                  minStartDate:
+                    type: string
+                    format: date
+                required:
+                  - missingDays
+                  - studentCount
+
+  /attendance/bulk:
+    post:
+      operationId: bulkSaveAttendance
+      tags: [attendance]
+      summary: Ko'p kunlik davomatni tezkor saqlash
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkAttendanceBody"
+      responses:
+        "200":
+          description: Saqlandi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  savedDays:
+                    type: integer
+                  savedRecords:
+                    type: integer
+                required:
+                  - savedDays
+                  - savedRecords
+
+  /attendance/monthly-debt:
+    get:
+      operationId: getAttendanceMonthlyDebt
+      tags: [attendance]
+      summary: Oylik davomat asosida qarzdorlik hisobi
+      parameters:
+        - name: teacherId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: shift
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+            description: "Oy formati: YYYY-MM"
+      responses:
+        "200":
+          description: O'quvchilar bo'yicha oylik qarzdorlik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  month:
+                    type: string
+                  classDaysInMonth:
+                    type: integer
+                    description: "Oylik dars kunlari soni (Du-Ju)"
+                  students:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StudentMonthlyDebt"
+                required:
+                  - month
+                  - classDaysInMonth
+                  - students
+
+  /payments:
+    get:
+      operationId: getPayments
+      tags: [payments]
+      summary: To'lovlar ro'yxati
+      parameters:
+        - name: studentId
+          in: query
+          schema:
+            type: integer
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: To'lovlar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentsListResponse"
+    post:
+      operationId: createPayment
+      tags: [payments]
+      summary: To'lov qo'shish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentBody"
+      responses:
+        "201":
+          description: To'lov yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
+  /payments/{id}:
+    get:
+      operationId: getPayment
+      tags: [payments]
+      summary: To'lov ma'lumotlari
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: To'lov
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+    delete:
+      operationId: deletePayment
+      tags: [payments]
+      summary: To'lovni o'chirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: O'chirildi
+
+  /expenses:
+    get:
+      operationId: getExpenses
+      tags: [expenses]
+      summary: Xarajatlar ro'yxati
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Xarajatlar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpensesListResponse"
+    post:
+      operationId: createExpense
+      tags: [expenses]
+      summary: Xarajat qo'shish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExpenseBody"
+      responses:
+        "201":
+          description: Xarajat yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+
+  /expenses/{id}:
+    put:
+      operationId: updateExpense
+      tags: [expenses]
+      summary: Xarajatni yangilash
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExpenseBody"
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+    delete:
+      operationId: deleteExpense
+      tags: [expenses]
+      summary: Xarajatni o'chirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: O'chirildi
+
+  /reports/financial:
+    get:
+      operationId: getFinancialReport
+      tags: [reports]
+      summary: Moliyaviy hisobot
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: courseId
+          in: query
+          schema:
+            type: integer
+        - name: teacherId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Hisobot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancialReport"
+
+  /reports/debtors:
+    get:
+      operationId: getDebtors
+      tags: [reports]
+      summary: Qarzdorlar ro'yxati
+      responses:
+        "200":
+          description: Qarzdorlar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Debtor"
+
+  /students/{id}/payment-info:
+    get:
+      operationId: getStudentPaymentInfo
+      tags: [students]
+      summary: O'quvchining to'lov holati va joriy davri
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: To'lov holati
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentPaymentInfo"
+
+  /certificates/eligible:
+    get:
+      operationId: getEligibleStudents
+      tags: [certificates]
+      summary: Sertifikat/Diplom olishga haqli o'quvchilar
+      responses:
+        "200":
+          description: O'quvchilar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EligibleStudent"
+
+  /certificates:
+    get:
+      operationId: getCertificates
+      tags: [certificates]
+      summary: Berilgan sertifikat/diplomlar
+      responses:
+        "200":
+          description: Sertifikatlar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Certificate"
+    post:
+      operationId: createCertificate
+      tags: [certificates]
+      summary: Sertifikat/Diplom yaratish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCertificateBody"
+      responses:
+        "201":
+          description: Yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificate"
+
+  /certificates/{id}:
+    delete:
+      operationId: deleteCertificate
+      tags: [certificates]
+      summary: Sertifikat/Diplomni o'chirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: O'chirildi
+
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadUrlRequest'
+      responses:
+        '200':
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadUrlResponse'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Failed to generate upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve a stored object
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content streamed.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Object not found.
+
+  /upload:
+    post:
+      operationId: uploadFile
+      tags: [settings]
+      summary: Fayl yuklash
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      responses:
+        "200":
+          description: Fayl URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResponse"
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Sozlanmalar
+      responses:
+        "200":
+          description: Sozlanmalar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Sozlanmalarni yangilash
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsBody"
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  /users:
+    get:
+      operationId: getUsers
+      tags: [auth]
+      summary: Foydalanuvchilar ro'yxati
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Foydalanuvchilar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AppUser"
+                  total:
+                    type: integer
+                required: [data, total]
+    post:
+      operationId: createUser
+      tags: [auth]
+      summary: Foydalanuvchi qo'shish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "201":
+          description: Yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppUser"
+
+  /users/{id}:
+    get:
+      operationId: getUserById
+      tags: [auth]
+      summary: Foydalanuvchi
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Foydalanuvchi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppUser"
+    put:
+      operationId: updateUser
+      tags: [auth]
+      summary: Foydalanuvchi tahrirlash
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppUser"
+    delete:
+      operationId: deleteUser
+      tags: [auth]
+      summary: Foydalanuvchi o'chirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: O'chirildi
+
+  /users/{id}/status:
+    patch:
+      operationId: updateUserStatus
+      tags: [auth]
+      summary: Foydalanuvchi holatini o'zgartirish
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [active, inactive]
+              required: [status]
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                required: [id, status]
+
+  /permissions:
+    get:
+      operationId: getPermissions
+      tags: [auth]
+      summary: Ruxsatlar ro'yxati
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ruxsatlar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Permission"
+
+  /permissions/{role}/{module}:
+    put:
+      operationId: updatePermission
+      tags: [auth]
+      summary: Ruxsatni yangilash
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: module
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Permission"
+      responses:
+        "200":
+          description: Yangilandi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Permission"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    LoginBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required:
+        - username
+        - password
+
+    LoginResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+        token:
+          type: string
+      required:
+        - user
+        - token
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [admin, operator, teacher]
+        phone:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive]
+        teacherId:
+          type: integer
+          nullable: true
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+      required:
+        - id
+        - username
+        - fullName
+        - role
+        - status
+
+    Permission:
+      type: object
+      properties:
+        id:
+          type: integer
+        role:
+          type: string
+        module:
+          type: string
+        canView:
+          type: boolean
+        canCreate:
+          type: boolean
+        canUpdate:
+          type: boolean
+        canDelete:
+          type: boolean
+        canPrint:
+          type: boolean
+        canExport:
+          type: boolean
+      required:
+        - id
+        - role
+        - module
+        - canView
+        - canCreate
+        - canUpdate
+        - canDelete
+        - canPrint
+        - canExport
+
+    AppUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [admin, operator, teacher]
+        phone:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive]
+        teacherId:
+          type: integer
+          nullable: true
+        teacherName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - username
+        - fullName
+        - role
+        - status
+
+    CreateUserBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [admin, operator, teacher]
+        phone:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        teacherId:
+          type: integer
+      required:
+        - username
+        - password
+        - fullName
+        - role
+
+    DashboardStats:
+      type: object
+      properties:
+        totalStudents:
+          type: integer
+        activeStudents:
+          type: integer
+        totalPayments:
+          type: number
+        totalExpenses:
+          type: number
+        netProfit:
+          type: number
+        graduates:
+          type: integer
+        debtors:
+          type: integer
+      required:
+        - totalStudents
+        - activeStudents
+        - totalPayments
+        - totalExpenses
+        - netProfit
+        - graduates
+        - debtors
+
+    UpcomingPayment:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        fullName:
+          type: string
+        courseName:
+          type: string
+        shift:
+          type: string
+        dueDate:
+          type: string
+        debt:
+          type: number
+      required:
+        - studentId
+        - fullName
+        - courseName
+        - shift
+        - dueDate
+        - debt
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        duration:
+          type: string
+        monthlyFee:
+          type: number
+        teacherId:
+          type: integer
+        teacherName:
+          type: string
+        shift:
+          type: string
+        note:
+          type: string
+        studentCount:
+          type: integer
+      required:
+        - id
+        - name
+        - duration
+        - monthlyFee
+        - shift
+
+    CreateCourseBody:
+      type: object
+      properties:
+        name:
+          type: string
+        duration:
+          type: string
+        monthlyFee:
+          type: number
+        teacherId:
+          type: integer
+        shift:
+          type: string
+        note:
+          type: string
+      required:
+        - name
+        - duration
+        - monthlyFee
+        - shift
+
+    CoursesListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Course"
+        total:
+          type: integer
+        page:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - totalPages
+
+    Teacher:
+      type: object
+      properties:
+        id:
+          type: integer
+        fullName:
+          type: string
+        phone:
+          type: string
+        specialty:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        studentCount:
+          type: integer
+      required:
+        - id
+        - fullName
+        - phone
+        - specialty
+        - status
+
+    CreateTeacherBody:
+      type: object
+      properties:
+        fullName:
+          type: string
+        phone:
+          type: string
+        specialty:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+      required:
+        - fullName
+        - phone
+        - specialty
+        - status
+
+    TeachersListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Teacher"
+        total:
+          type: integer
+        page:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - totalPages
+
+    Student:
+      type: object
+      properties:
+        id:
+          type: integer
+        fullName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        age:
+          type: integer
+        phone:
+          type: string
+        extraPhone:
+          type: string
+        startDate:
+          type: string
+          format: date
+        courseId:
+          type: integer
+        courseName:
+          type: string
+        courseMonthlyFee:
+          type: number
+          description: "Kursning asosiy oylik narxi"
+        teacherId:
+          type: integer
+        teacherName:
+          type: string
+        shift:
+          type: string
+        status:
+          type: string
+          enum: [active, stopped, graduated]
+        debt:
+          type: number
+        attendanceDays:
+          type: integer
+        weeklyDays:
+          type: integer
+          enum: [3, 5]
+          description: "Haftada kelish kunlari soni (3 yoki 5)"
+        documentUrl:
+          type: string
+        customMonthlyFee:
+          type: number
+          description: "Individual oylik narx (agar belgilansa, kurs narxini almastiradi)"
+        monthlyFee:
+          type: number
+          description: "Amaldagi oylik narx (individual yoki kurs narxi)"
+      required:
+        - id
+        - fullName
+        - birthDate
+        - age
+        - phone
+        - startDate
+        - courseId
+        - teacherId
+        - shift
+        - status
+        - debt
+        - attendanceDays
+        - weeklyDays
+        - monthlyFee
+
+    CreateStudentBody:
+      type: object
+      properties:
+        fullName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        phone:
+          type: string
+        extraPhone:
+          type: string
+        startDate:
+          type: string
+          format: date
+        courseId:
+          type: integer
+        teacherId:
+          type: integer
+        shift:
+          type: string
+        status:
+          type: string
+          enum: [active, stopped, graduated]
+        weeklyDays:
+          type: integer
+          enum: [3, 5]
+          description: "Haftada kelish kunlari soni"
+        customMonthlyFee:
+          type: number
+          description: "Individual oylik narx (ixtiyoriy)"
+      required:
+        - fullName
+        - birthDate
+        - phone
+        - startDate
+        - courseId
+        - teacherId
+        - shift
+        - status
+
+    StudentsListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Student"
+        total:
+          type: integer
+        page:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - totalPages
+
+    AttendanceRecord:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        date:
+          type: string
+          format: date
+        shift:
+          type: string
+        status:
+          type: string
+          enum: [present, excused, absent]
+        startDate:
+          type: string
+          format: date
+      required:
+        - studentId
+        - studentName
+        - date
+        - shift
+        - status
+        - startDate
+
+    StudentMonthlyDebt:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        weeklyDays:
+          type: integer
+        monthlyFee:
+          type: number
+        attendedDays:
+          type: integer
+          description: "Shu oyda kelgan kunlar soni"
+        effectiveClassDays:
+          type: integer
+          description: "O'quvchi uchun hisoblanadigan oy dars kunlari"
+        dailyRate:
+          type: number
+          description: "Kunlik to'lov = oylik to'lov / effectiveClassDays"
+        totalOwed:
+          type: number
+          description: "Jami qarzdorlik = attendedDays * dailyRate"
+        totalPaid:
+          type: number
+          description: "Shu oyda to'langan jami summa"
+        balance:
+          type: number
+          description: "Balans = totalPaid - totalOwed (minus = qarz)"
+      required:
+        - studentId
+        - studentName
+        - weeklyDays
+        - monthlyFee
+        - attendedDays
+        - effectiveClassDays
+        - dailyRate
+        - totalOwed
+        - totalPaid
+        - balance
+
+    SaveAttendanceBody:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        shift:
+          type: string
+        records:
+          type: array
+          items:
+            type: object
+            properties:
+              studentId:
+                type: integer
+              status:
+                type: string
+                enum: [present, excused, absent]
+            required:
+              - studentId
+              - status
+      required:
+        - date
+        - shift
+        - records
+
+    BulkAttendanceBody:
+      type: object
+      properties:
+        teacherId:
+          type: integer
+        shift:
+          type: string
+        days:
+          type: array
+          items:
+            type: string
+          description: "Davomat qilinadigan kunlar ro'yxati (YYYY-MM-DD)"
+        defaultStatus:
+          type: string
+          enum: [present, excused, absent]
+          default: present
+      required:
+        - teacherId
+        - shift
+        - days
+        - defaultStatus
+
+    Payment:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        courseName:
+          type: string
+        shift:
+          type: string
+        amount:
+          type: number
+        paymentType:
+          type: string
+          enum: [cash, card, click, payme]
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+        receiptNumber:
+          type: string
+        periodStart:
+          type: string
+          format: date
+          description: "To'lov davri boshlanish sanasi"
+        periodEnd:
+          type: string
+          format: date
+          description: "To'lov davri tugash sanasi"
+      required:
+        - id
+        - studentId
+        - studentName
+        - courseName
+        - amount
+        - paymentType
+        - date
+
+    CreatePaymentBody:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        amount:
+          type: number
+        paymentType:
+          type: string
+          enum: [cash, card, click, payme]
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+        periodStart:
+          type: string
+          format: date
+          description: "To'lov davri boshlanish sanasi"
+        periodEnd:
+          type: string
+          format: date
+          description: "To'lov davri tugash sanasi"
+      required:
+        - studentId
+        - amount
+        - paymentType
+        - date
+
+    StudentPaymentInfo:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        fullName:
+          type: string
+        startDate:
+          type: string
+          format: date
+        monthlyFee:
+          type: number
+        customMonthlyFee:
+          type: number
+        courseMonthlyFee:
+          type: number
+        currentPeriodStart:
+          type: string
+          format: date
+        currentPeriodEnd:
+          type: string
+          format: date
+        periodNumber:
+          type: integer
+        nextPaymentDate:
+          type: string
+          format: date
+        totalPaid:
+          type: number
+        totalOwed:
+          type: number
+        debt:
+          type: number
+        paymentStatus:
+          type: string
+          enum: [paid, partial, unpaid, overdue]
+      required:
+        - studentId
+        - fullName
+        - startDate
+        - monthlyFee
+        - currentPeriodStart
+        - currentPeriodEnd
+        - periodNumber
+        - nextPaymentDate
+        - totalPaid
+        - totalOwed
+        - debt
+        - paymentStatus
+
+    PaymentsListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        total:
+          type: integer
+        page:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - totalPages
+
+    Expense:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+      required:
+        - id
+        - name
+        - amount
+        - date
+
+    CreateExpenseBody:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+      required:
+        - name
+        - amount
+        - date
+
+    ExpensesListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Expense"
+        total:
+          type: integer
+        page:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - totalPages
+
+    FinancialReport:
+      type: object
+      properties:
+        totalPayments:
+          type: number
+        totalExpenses:
+          type: number
+        netProfit:
+          type: number
+        paymentsByType:
+          type: object
+          additionalProperties:
+            type: number
+        paymentsByCourse:
+          type: array
+          items:
+            type: object
+            properties:
+              courseId:
+                type: integer
+              courseName:
+                type: string
+              total:
+                type: number
+            required:
+              - courseId
+              - courseName
+              - total
+        paymentsByTeacher:
+          type: array
+          items:
+            type: object
+            properties:
+              teacherId:
+                type: integer
+              teacherName:
+                type: string
+              total:
+                type: number
+            required:
+              - teacherId
+              - teacherName
+              - total
+        debtors:
+          type: array
+          items:
+            $ref: "#/components/schemas/Debtor"
+      required:
+        - totalPayments
+        - totalExpenses
+        - netProfit
+
+    Debtor:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        fullName:
+          type: string
+        courseName:
+          type: string
+        shift:
+          type: string
+        debt:
+          type: number
+        phone:
+          type: string
+      required:
+        - studentId
+        - fullName
+        - courseName
+        - debt
+        - phone
+
+    EligibleStudent:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        fullName:
+          type: string
+        courseName:
+          type: string
+        attendanceDays:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        birthDate:
+          type: string
+          format: date
+        age:
+          type: integer
+        status:
+          type: string
+        certificateType:
+          type: string
+          enum: [certificate, diploma]
+          nullable: true
+        reason:
+          type: string
+      required:
+        - studentId
+        - fullName
+        - courseName
+        - attendanceDays
+        - startDate
+        - birthDate
+        - age
+        - status
+        - reason
+
+    Certificate:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        courseName:
+          type: string
+        certificateType:
+          type: string
+          enum: [certificate, diploma]
+        issuedDate:
+          type: string
+          format: date
+        certificateNumber:
+          type: string
+      required:
+        - id
+        - studentId
+        - studentName
+        - courseName
+        - certificateType
+        - issuedDate
+
+    CreateCertificateBody:
+      type: object
+      properties:
+        studentIds:
+          type: array
+          items:
+            type: integer
+        issuedDate:
+          type: string
+          format: date
+      required:
+        - studentIds
+        - issuedDate
+
+    UploadResponse:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url
+
+    Settings:
+      type: object
+      properties:
+        appName:
+          type: string
+        organizationName:
+          type: string
+        logoUrl:
+          type: string
+        bannerUrl:
+          type: string
+        primaryColor:
+          type: string
+        backgroundColor:
+          type: string
+        shifts:
+          type: array
+          items:
+            type: string
+        sidebarBgColor:
+          type: string
+        sidebarTextColor:
+          type: string
+        sidebarActiveBgColor:
+          type: string
+        sidebarActiveTextColor:
+          type: string
+        sidebarHoverBgColor:
+          type: string
+        sidebarHoverTextColor:
+          type: string
+        sidebarIconColor:
+          type: string
+        sidebarBorderColor:
+          type: string
+        diplomaTemplateUrl:
+          type: string
+        certificateTemplateUrl:
+          type: string
+        certPrefix:
+          type: string
+        certCounter:
+          type: integer
+        diplomaPrefix:
+          type: string
+        diplomaCounter:
+          type: integer
+        certNumberLength:
+          type: integer
+      required:
+        - organizationName
+
+    UpdateSettingsBody:
+      type: object
+      properties:
+        appName:
+          type: string
+        organizationName:
+          type: string
+        logoUrl:
+          type: string
+        bannerUrl:
+          type: string
+        primaryColor:
+          type: string
+        backgroundColor:
+          type: string
+        shifts:
+          type: array
+          items:
+            type: string
+        sidebarBgColor:
+          type: string
+        sidebarTextColor:
+          type: string
+        sidebarActiveBgColor:
+          type: string
+        sidebarActiveTextColor:
+          type: string
+        sidebarHoverBgColor:
+          type: string
+        sidebarHoverTextColor:
+          type: string
+        sidebarIconColor:
+          type: string
+        sidebarBorderColor:
+          type: string
+        diplomaTemplateUrl:
+          type: string
+        certificateTemplateUrl:
+          type: string
+        certPrefix:
+          type: string
+        certCounter:
+          type: integer
+        diplomaPrefix:
+          type: string
+        diplomaCounter:
+          type: integer
+        certNumberLength:
+          type: integer
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+        metadata:
+          $ref: '#/components/schemas/UploadUrlRequest'
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

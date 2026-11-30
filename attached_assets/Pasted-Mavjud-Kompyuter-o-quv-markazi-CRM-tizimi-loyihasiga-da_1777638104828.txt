@@ -1,0 +1,190 @@
+Mavjud “Kompyuter o‘quv markazi CRM tizimi” loyihasiga dastur nomi, logo va login bannerini boshqarish imkoniyatlarini qo‘shib ber.
+
+MUHIM:
+- Mavjud funksiyalarni buzma.
+- Barcha interface faqat o‘zbek tilida bo‘lsin.
+- Sozlamalar saqlangandan keyin o‘zgarishlar butun dasturda ko‘rinsin.
+
+1. DASTUR NOMINI O‘ZGARTIRISH
+
+Sozlanmalar bo‘limiga “Dastur ko‘rinishi” yoki “Brend sozlamalari” degan qism qo‘sh.
+
+Unda quyidagi maydon bo‘lsin:
+
+- Dastur nomi
+
+Bu nom quyidagi joylarda chiqsin:
+
+- Login oynasida
+- Sidebar yuqori qismida
+- Header qismida
+- Browser title’da
+- Kvitansiyada
+- Hisobotlarda
+- Diplom va Sertifikatlarda
+
+Masalan:
+Dastur nomi: “Ziyo Kompyuter Kursi”
+Butun dasturda shu nom ko‘rinsin.
+
+2. LOGOTIP QO‘SHISH VA O‘ZGARTIRISH
+
+Sozlanmalarda logo yuklash imkoniyati bo‘lsin.
+
+Logo quyidagi joylarda chiqsin:
+
+- Login formasining yuqori qismida
+- Sidebar yuqori qismida
+- Header qismida
+- Kvitansiyada
+- Hisobotlarda
+- Diplom va Sertifikatlarda
+
+Logo yuklash talablari:
+
+- PNG, JPG, JPEG, WEBP formatlarini qabul qilsin
+- Rasm preview ko‘rinsin
+- Logo almashtirish mumkin bo‘lsin
+- Logo o‘chirish imkoniyati bo‘lsin
+- Logo database’da yoki uploads papkasida saqlansin
+- Database’da logo URL/path saqlansin
+
+3. LOGIN FORMASIDA LOGO
+
+Login oynasining chap tomonidagi formaning yuqori qismida logo chiqsin.
+
+Login forma tartibi:
+
+- Logo
+- Dastur nomi
+- “Tizimga kirish” sarlavhasi
+- Login input
+- Parol input
+- Kirish tugmasi
+
+Agar logo yuklanmagan bo‘lsa:
+- Default logo yoki icon ko‘rsatilsin
+
+4. LOGIN O‘NG TOMON BANNER RASMI
+
+Login oynasining o‘ng tomonidagi banner rasmini sozlamalardan almashtirish mumkin bo‘lsin.
+
+Sozlanmalarda alohida maydon bo‘lsin:
+
+- Login banner rasmi
+
+Banner talablari:
+
+- PNG, JPG, JPEG, WEBP formatlarini qabul qilsin
+- Preview ko‘rinsin
+- Banner almashtirish mumkin bo‘lsin
+- Banner o‘chirish imkoniyati bo‘lsin
+- Banner uploads papkasida saqlansin
+- Database’da banner URL/path saqlansin
+
+Login oynasida banner rasm:
+- O‘ng tomonda katta ko‘rinsin
+- Ekranga moslashsin
+- Rasm buzilmasin
+- Mobil qurilmada banner pastga tushsin yoki yashirilsin
+
+5. DATABASE O‘ZGARISHLARI
+
+settings jadvalini tekshir va kerak bo‘lsa quyidagi ustunlarni qo‘sh:
+
+settings:
+- id
+- app_name
+- organization_name
+- logo_url
+- login_banner_url
+- background_color
+- primary_color
+- sidebar_bg_color
+- sidebar_text_color
+- created_at
+- updated_at
+
+Agar settings jadvali mavjud bo‘lsa, uni buzmasdan yangi ustunlarni qo‘sh.
+
+6. SOZLAMALAR INTERFACE
+
+Sozlanmalar bo‘limida “Brend sozlamalari” card bo‘lsin.
+
+Maydonlar:
+
+- Dastur nomi
+- Tashkilot nomi
+- Logo yuklash
+- Login banner rasmi yuklash
+- Fon rangi
+- Asosiy rang
+- Sidebar ranglari
+
+Tugmalar:
+
+- Saqlash
+- Logoni o‘chirish
+- Bannerni o‘chirish
+
+Barcha tugma va label o‘zbek tilida bo‘lsin.
+
+7. REAL VAQTDA KO‘RINISH
+
+Sozlamalar saqlangandan keyin:
+
+- Login oynasidagi logo yangilansin
+- Login oynasidagi dastur nomi yangilansin
+- Login banner rasmi yangilansin
+- Sidebar logosi yangilansin
+- Header logosi yangilansin
+- Browser title yangilansin
+
+8. VALIDATSIYA
+
+- Dastur nomi bo‘sh qolmasin
+- Rasm faqat PNG, JPG, JPEG, WEBP bo‘lsin
+- Juda katta fayl yuklansa, o‘zbekcha xabar chiqsin
+- Yuklashda xatolik bo‘lsa, o‘zbekcha xabar chiqsin
+
+Xabarlar:
+- “Dastur nomi majburiy”
+- “Logo muvaffaqiyatli yuklandi”
+- “Banner muvaffaqiyatli yuklandi”
+- “Sozlamalar saqlandi”
+- “Faqat rasm fayllarini yuklash mumkin”
+
+9. TEST QILISH
+
+Quyidagilarni test qilib chiq:
+
+- Dastur nomini o‘zgartirish
+- Logo yuklash
+- Logoni almashtirish
+- Logoni o‘chirish
+- Login oynasida logo chiqishi
+- Sidebar’da logo chiqishi
+- Header’da logo chiqishi
+- Login banner yuklash
+- Bannerni almashtirish
+- Bannerni o‘chirish
+- Sozlamalar saqlangandan keyin ham ma’lumotlar yo‘qolmasligi
+- Sahifa refresh qilinganda logo va banner saqlanib qolishi
+
+10. NATIJA
+
+Mavjud loyihaga quyidagilarni to‘liq qo‘sh:
+
+- Dastur nomini o‘zgartirish
+- Logo yuklash va almashtirish
+- Login formasida logo chiqarish
+- Sidebar va headerda logo chiqarish
+- Login oynasining o‘ng banner rasmini almashtirish
+- Sozlamalarda bularni boshqarish
+- Database’da saqlash
+- To‘liq test natijasini yozish
+
+Avval mavjud kodni tahlil qil.
+Keyin settings jadvali va sozlamalar sahifasini yangila.
+Keyin login oynasi, sidebar va headerga logo/dastur nomini ulab chiq.
+Oxirida barcha holatlarni test qilib natijasini yoz.

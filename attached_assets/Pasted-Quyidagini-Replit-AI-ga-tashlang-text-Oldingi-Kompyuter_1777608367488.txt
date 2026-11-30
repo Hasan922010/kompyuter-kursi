@@ -1,0 +1,91 @@
+Quyidagini **Replit AI** ga tashlang:
+
+```text
+Oldingi “Kompyuter o‘quv markazi CRM tizimi” loyihasiga quyidagi yangi talablarni qo‘shib ber.
+
+1. SIDEBAR RANGLARINI BOSHQARISH
+
+Sozlanmalar bo‘limiga “Sidebar sozlamalari” degan alohida qism qo‘shilsin.
+
+Unda quyidagilarni o‘zgartirish mumkin bo‘lsin:
+
+- Sidebar fon rangi
+- Sidebar menyu matn rangi
+- Sidebar active menu rangi
+- Sidebar active menu matn rangi
+- Sidebar hover rangi
+- Sidebar hover matn rangi
+- Sidebar icon rangi
+- Sidebar border rangi
+
+Bu ranglar saqlansin va butun dasturda avtomatik qo‘llansin.
+
+Database’dagi settings jadvaliga quyidagi ustunlarni qo‘sh:
+
+- sidebar_bg_color
+- sidebar_text_color
+- sidebar_active_bg_color
+- sidebar_active_text_color
+- sidebar_hover_bg_color
+- sidebar_hover_text_color
+- sidebar_icon_color
+- sidebar_border_color
+
+Sozlanmalarda color picker ishlatilsin.
+Rang tanlangandan keyin darhol preview ko‘rinsin.
+“Saqlash” bosilganda ranglar database’ga saqlansin.
+
+2. DIPLOM VA SERTIFIKAT BERISH QOIDASINI YANGILASH
+
+Diplom/Sertifikat avtomatik aniqlash logikasiga o‘quvchining yoshi ham qo‘shilsin.
+
+Yangi qoida:
+
+- Agar o‘quvchi 14 yoshdan yuqori bo‘lsa, 3 oy o‘qigan va davomad kunlari 60 kun yoki undan ortiq bo‘lsa, DIPLOM oladi.
+- Agar o‘quvchi 14 yosh yoki undan kichik bo‘lsa, diplom emas, SERTIFIKAT oladi.
+- Agar o‘quvchi 2 oy o‘qigan va davomad kunlari 40-44 kun oralig‘ida bo‘lsa, SERTIFIKAT oladi.
+- Agar davomad kunlari yetarli bo‘lmasa, hech qanday diplom yoki sertifikat shakllanmasin.
+
+Muhim:
+- O‘quvchining yoshi tug‘ilgan yilga qarab avtomatik hisoblansin.
+- Diplom/Sertifikatlar bo‘limida har bir o‘quvchi yonida “Sabab” ustuni bo‘lsin.
+- Masalan:
+  - “14 yoshdan yuqori, 60+ kun davomad — Diplom”
+  - “14 yosh yoki kichik — Sertifikat”
+  - “Davomad yetarli emas”
+  - “2 oy va 40-44 kun davomad — Sertifikat”
+
+3. DIPLOM/SERTIFIKAT FILTERLARI
+
+Diplom va Sertifikatlar bo‘limida filterlar bo‘lsin:
+
+- Diplom oladiganlar
+- Sertifikat oladiganlar
+- Davomadi yetarli emas
+- Yoshi 14 dan yuqori
+- Yoshi 14 yoki kichik
+- Bitirganlar
+
+4. INTERFACE
+
+Barcha yangi qo‘shilgan joylar ham faqat o‘zbek tilida bo‘lsin.
+
+Hech qayerda inglizcha yoki ruscha matn chiqmasin.
+
+5. NATIJA
+
+Mavjud loyihani buzmasdan quyidagilarni qo‘sh:
+
+- Sidebar ranglarini sozlash
+- Ranglarni database’da saqlash
+- Ranglarni dasturga real vaqt qo‘llash
+- Diplom/Sertifikat logikasida yoshni hisobga olish
+- Diplom/Sertifikat bo‘limida sabab ustunini ko‘rsatish
+- Yangi filterlarni qo‘shish
+```
+
+Qo‘shimcha qilib shuni ham yozing:
+
+```text
+Avval mavjud loyiha kodini tahlil qil. Keyin faqat kerakli joylarga o‘zgartirish kirit. Mavjud funksiyalarni buzib yuborma.
+```

@@ -1,0 +1,242 @@
+Menga “Kompyuter o‘quv markazi CRM tizimi” nomli web ilova yaratib ber.
+
+MUHIM TALAB:
+- BUTUN INTERFACE FAQAT O‘ZBEK TILIDA BO‘LSIN
+- Hech qayerda ingliz yoki ruscha matn ishlatilmasin
+- Barcha tugmalar, menyular, label, xabarlar o‘zbek tilida bo‘lsin
+
+TEXNOLOGIYA:
+- Frontend: React + Tailwind CSS
+- Backend: Node.js (Express) yoki Next.js API
+- Database: PostgreSQL yoki SQLite
+- Zamonaviy admin panel dizayn
+
+-----------------------------------
+
+1. LOGIN OYNASI
+
+Login oynasi 2 qismdan iborat bo‘lsin:
+
+Chap tomonda:
+- “Login” input
+- “Parol” input
+- “Kirish” tugmasi
+
+O‘ng tomonda:
+- Banner rasm
+
+Sozlanmalardan o‘zgarsin:
+- Banner rasmi
+- Tashkilot nomi
+- Logo
+- Fon rangi
+- Asosiy rang
+
+-----------------------------------
+
+2. ASOSIY LAYOUT
+
+Chap tomonda sidebar:
+- Dashboard
+- Kurslar
+- O‘qituvchilar
+- O‘quvchilar
+- Davomad
+- To‘lovlar
+- Xarajatlar
+- Hisobotlar
+- Diplom va Sertifikatlar
+- Sozlanmalar
+
+Yuqorida header:
+- Foydalanuvchi nomi
+- Chiqish tugmasi
+
+-----------------------------------
+
+3. DASHBOARD
+
+Kartalar:
+- Jami o‘quvchilar
+- Faol o‘quvchilar
+- Jami to‘lovlar
+- Jami xarajatlar
+- Sof foyda
+- Bitirganlar
+- Qarzdorlar
+
+Jadval:
+“So‘ngi 10 kunda to‘lov qilishi kerak bo‘lgan o‘quvchilar”
+
+-----------------------------------
+
+4. KURSLAR
+
+Maydonlar:
+- Kurs nomi
+- Muddati
+- Oylik to‘lov
+- O‘qituvchi
+- Smena
+- Izoh
+
+-----------------------------------
+
+5. O‘QITUVCHILAR
+
+Maydonlar:
+- F.I.Sh
+- Telefon
+- Mutaxassisligi
+- Holati
+
+-----------------------------------
+
+6. O‘QUVCHILAR
+
+Maydonlar:
+- F.I.Sh
+- Tug‘ilgan yil
+- Yoshi (auto)
+- Telefon
+- Qo‘shimcha telefon
+- Boshlagan sana
+- Kurs
+- O‘qituvchi
+- Smena
+- Holati (Faol / To‘xtatilgan / Bitirgan)
+- Hujjat yuklash
+
+-----------------------------------
+
+7. DAVOMAD
+
+Birinchi:
+- O‘qituvchilar ro‘yxati
+
+Keyin:
+- Smenalar:
+  08:00–10:00
+  10:00–12:00
+  13:00–15:00
+  15:00–17:00
+
+Keyin:
+- O‘quvchilar ro‘yxati
+
+Holatlar:
+- Keldi
+- Sababli
+- Sababsiz
+
+-----------------------------------
+
+8. TO‘LOVLAR
+
+O‘quvchi tanlanganda chiqsin:
+- F.I.Sh
+- Kurs
+- Smena
+- Qarzdorlik
+
+Maydonlar:
+- Summa
+- To‘lov turi (Naqd, Plastik, Click, Payme)
+- Sana
+- Izoh
+
+Kvitansiya:
+- O‘zbek tilida bo‘lsin
+- Chop etish bo‘lsin
+
+-----------------------------------
+
+9. XARAJATLAR
+
+- Nomi
+- Summa
+- Sana
+- Izoh
+
+-----------------------------------
+
+10. HISOBOTLAR
+
+Filter:
+- Sana
+- Sana oralig‘i
+- Kurs
+- O‘qituvchi
+
+Natijalar:
+- To‘lovlar
+- Xarajatlar
+- Foyda
+- Qarzdorlar
+
+Export:
+- Excel
+- PDF
+
+-----------------------------------
+
+11. DIPLOM VA SERTIFIKATLAR
+
+Qoidalar:
+- 2 oy + 40-44 kun → Sertifikat
+- 3 oy + 60+ kun → Diplom
+
+Funksiya:
+- O‘quvchilarni belgilash
+- “Yaratish” tugmasi
+- PDF tayyorlash
+
+-----------------------------------
+
+12. SOZLANMALAR
+
+- Tashkilot nomi
+- Logo
+- Ranglar
+- Banner
+- Smenalar
+- Rollar (Admin, Operator, O‘qituvchi)
+
+-----------------------------------
+
+13. QO‘SHIMCHA
+
+- Global qidiruv
+- Filter
+- Pagination
+- Dark mode
+- Loading
+- Xatolik xabarlari (o‘zbek tilida)
+- Success xabarlari (o‘zbek tilida)
+- Database backup
+
+-----------------------------------
+
+14. MUHIM LOGIKA
+
+- Yoshi avtomatik hisoblansin
+- Qarzdorlik avtomatik
+- To‘lovdan keyin yangilansin
+- Davomad kunlari hisoblansin
+- Diplom/Sertifikat avtomatik chiqsin
+- To‘xtatilgan o‘quvchi hisoblanmasin
+
+-----------------------------------
+
+15. NATIJA
+
+- To‘liq ishlaydigan loyiha
+- Barcha sahifalar ishlasin
+- CRUD ishlasin
+- Kod tartibli bo‘lsin
+- Hech narsa tashlab ketilmasin
+
+AVVAL:
+Loyiha strukturasi va sahifalar rejasini chiqar
+KEYIN:
+Kod yozishni boshlagin

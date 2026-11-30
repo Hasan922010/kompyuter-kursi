@@ -1,0 +1,294 @@
+Mavjud “Kompyuter o‘quv markazi CRM tizimi” loyihasini tahlil qilib, quyidagi muhim imkoniyatlarni qo‘shib va xatolarni tuzatib ber.
+
+MUHIM:
+- Mavjud funksiyalarni buzma.
+- Barcha interface faqat o‘zbek tilida bo‘lsin.
+- Har bir CRUD funksiyani to‘liq tekshir.
+- Ishlamayotgan joylarni tuzat.
+- Oxirida to‘liq test qilib chiq.
+
+1. FOYDALANUVCHILARNI BOSHQARISH
+
+Sozlanmalar bo‘limiga “Foydalanuvchilar” degan sahifa/qism qo‘sh.
+
+Unda quyidagilar bo‘lsin:
+
+- Foydalanuvchi qo‘shish
+- Foydalanuvchi tahrirlash
+- Foydalanuvchi o‘chirish
+- Foydalanuvchi qidirish
+- Foydalanuvchi holatini o‘zgartirish: Faol / Faol emas
+
+Foydalanuvchi maydonlari:
+
+- F.I.Sh
+- Login
+- Parol
+- Rol
+- Telefon
+- Holati
+- Bog‘langan o‘qituvchi
+
+Rollar:
+
+- Admin
+- Operator
+- O‘qituvchi
+
+2. O‘QITUVCHIGA LOGIN VA PAROL BERISH
+
+Har bir o‘qituvchiga alohida login va parol berish imkoniyati bo‘lsin.
+
+O‘qituvchi qo‘shilganda:
+- “Login yaratish” checkbox bo‘lsin
+- Checkbox yoqilsa:
+  - Login
+  - Parol
+  - Parolni tasdiqlash
+  - Rol: O‘qituvchi
+maydonlari chiqsin.
+
+O‘qituvchi tahrirlashda:
+- Loginni o‘zgartirish
+- Parolni yangilash
+- Foydalanuvchi holatini Faol / Faol emas qilish imkoniyati bo‘lsin.
+
+Agar o‘qituvchi login bilan kirsa:
+- Faqat o‘ziga tegishli o‘quvchilarni ko‘rsin
+- Faqat o‘z kurslari va smenalarini ko‘rsin
+- Faqat o‘z o‘quvchilariga davomad olsin
+- To‘lovlarni ko‘rsa bo‘ladi, lekin qo‘shish/tahrirlash/o‘chirish huquqi rol ruxsatiga qarab ishlasin
+- Sozlanmalar va foydalanuvchilar bo‘limini ko‘rmasin
+
+3. ROL VA RUXSATLAR
+
+Ruxsatlar tizimini qo‘sh yoki to‘g‘rila.
+
+Har bir rol uchun quyidagi ruxsatlar bo‘lsin:
+
+- Ko‘rish
+- Qo‘shish
+- Tahrirlash
+- O‘chirish
+- Chop etish
+- Export qilish
+
+Modullar bo‘yicha ruxsatlar:
+
+- Dashboard
+- Kurslar
+- O‘qituvchilar
+- O‘quvchilar
+- Davomad
+- To‘lovlar
+- Xarajatlar
+- Hisobotlar
+- Diplom va Sertifikatlar
+- Sozlanmalar
+- Foydalanuvchilar
+
+Admin:
+- Hamma ruxsatga ega bo‘lsin
+
+Operator:
+- O‘quvchilar, davomad, to‘lovlar va hisobotlar bilan ishlay olsin
+- Sozlanmalar va foydalanuvchilarni boshqara olmasin
+
+O‘qituvchi:
+- Faqat o‘z o‘quvchilarini ko‘rsin
+- Faqat davomad olsin
+- Hisobotlarda faqat o‘ziga tegishli ma’lumotlarni ko‘rsin
+
+4. DATABASE O‘ZGARISHLARI
+
+users jadvalini tekshir va kerak bo‘lsa quyidagicha yangila:
+
+users:
+- id
+- full_name
+- login
+- password_hash
+- role
+- phone
+- status
+- teacher_id
+- created_at
+- updated_at
+
+teachers jadvalida user_id bo‘lsin:
+
+teachers:
+- id
+- full_name
+- phone
+- specialty
+- start_date
+- status
+- note
+- user_id
+- created_at
+- updated_at
+
+permissions jadvali bo‘lsin:
+
+permissions:
+- id
+- role
+- module
+- can_view
+- can_create
+- can_update
+- can_delete
+- can_print
+- can_export
+
+Parollar oddiy matn ko‘rinishida saqlanmasin.
+Parollar hash qilib saqlansin.
+
+5. LOGIN TIZIMINI TEKSHIRISH
+
+Login tizimini to‘liq tekshir:
+
+- Noto‘g‘ri login/parol bo‘lsa, o‘zbekcha xabar chiqsin
+- Faol emas foydalanuvchi kira olmasin
+- Login bo‘lgandan keyin rolga qarab menyular chiqsin
+- Logout ishlasin
+- Sessiya/token to‘g‘ri ishlasin
+
+6. CRUD FUNKSIYALARINI TEKSHIRISH VA TUZATISH
+
+Barcha bo‘limlarda CRUD to‘liq ishlashini tekshir va tuzat:
+
+Kurslar:
+- Qo‘shish
+- Ko‘rish
+- Tahrirlash
+- O‘chirish
+
+O‘qituvchilar:
+- Qo‘shish
+- Ko‘rish
+- Tahrirlash
+- O‘chirish
+- Login/parol biriktirish
+
+O‘quvchilar:
+- Qo‘shish
+- Ko‘rish
+- Tahrirlash
+- O‘chirish
+- Hujjat yuklash
+
+Davomad:
+- Davomad qo‘shish
+- Davomadni ko‘rish
+- Davomadni tahrirlash
+- Davomadni o‘chirish
+- Bir kunda bitta o‘quvchiga takroriy davomad yozilmasin
+
+To‘lovlar:
+- To‘lov qo‘shish
+- To‘lovni ko‘rish
+- To‘lovni tahrirlash
+- To‘lovni o‘chirish
+- Qarzdorlik avtomatik yangilansin
+- Kvitansiya chop etish ishlasin
+
+Xarajatlar:
+- Qo‘shish
+- Ko‘rish
+- Tahrirlash
+- O‘chirish
+
+Hisobotlar:
+- Sana bo‘yicha ishlasin
+- Sana oralig‘i bo‘yicha ishlasin
+- Kurs bo‘yicha filter ishlasin
+- O‘qituvchi bo‘yicha filter ishlasin
+- Export ishlasin
+- Chop etish ishlasin
+
+Diplom va Sertifikatlar:
+- Avtomatik ro‘yxat chiqsin
+- Yoshi hisobga olinsin
+- Davomad kunlari hisobga olinsin
+- Diplom/Sertifikat yaratish ishlasin
+- PDF yuklab olish ishlasin
+- Chop etish ishlasin
+
+Sozlanmalar:
+- Tashkilot nomi saqlansin
+- Logo saqlansin
+- Banner saqlansin
+- Fon rangi saqlansin
+- Sidebar ranglari saqlansin
+- Smenalar CRUD ishlasin
+
+Foydalanuvchilar:
+- Qo‘shish
+- Ko‘rish
+- Tahrirlash
+- O‘chirish
+- Rol berish
+- Ruxsat berish
+- Holatini o‘zgartirish
+
+7. VALIDATSIYA
+
+Barcha formalarni tekshir:
+
+- Majburiy maydonlar bo‘sh qolmasin
+- Login takrorlanmasin
+- Telefon noto‘g‘ri bo‘lsa xabar chiqsin
+- Parol kamida 6 ta belgidan iborat bo‘lsin
+- Parol va parolni tasdiqlash bir xil bo‘lsin
+- Summa manfiy bo‘lmasin
+- Sana noto‘g‘ri bo‘lmasin
+
+Barcha xabarlar o‘zbek tilida bo‘lsin.
+
+8. TO‘LIQ TEST QILISH
+
+Loyihani to‘liq test qilib chiq.
+
+Test qilinadigan holatlar:
+
+- Admin login bo‘lishi
+- Operator login bo‘lishi
+- O‘qituvchi login bo‘lishi
+- Har bir rolda menyular to‘g‘ri chiqishi
+- Har bir rolda ruxsatlar to‘g‘ri ishlashi
+- Kurs qo‘shish/tahrirlash/o‘chirish
+- O‘qituvchi qo‘shish va unga login/parol berish
+- O‘quvchi qo‘shish
+- Davomad olish
+- To‘lov qilish
+- Qarzdorlik yangilanishi
+- Xarajat qo‘shish
+- Hisobot chiqarish
+- Diplom/Sertifikat yaratish
+- Sozlanmalarni saqlash
+- Foydalanuvchi yaratish
+- Foydalanuvchi rolini o‘zgartirish
+- Logout
+
+9. TEST NATIJASI
+
+Ish tugagach menga quyidagilarni chiqar:
+
+- Qaysi xatolar topildi
+- Qaysi xatolar tuzatildi
+- Qaysi CRUD funksiyalar ishlayapti
+- Qaysi rollar test qilindi
+- Qaysi joylar hali e’tibor talab qiladi
+
+10. NATIJA
+
+Mavjud loyihani to‘liq ishlaydigan holatga keltir:
+
+- Foydalanuvchilarni boshqarish ishlasin
+- Har bir o‘qituvchiga login/parol berish ishlasin
+- Rol va ruxsatlar ishlasin
+- Barcha CRUD ishlasin
+- Barcha xabarlar o‘zbek tilida bo‘lsin
+- To‘liq testdan o‘tkazilgan bo‘lsin
