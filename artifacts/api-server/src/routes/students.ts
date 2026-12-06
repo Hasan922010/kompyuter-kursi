@@ -1,51 +1,38 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { studentsTable, coursesTable, teachersTable, paymentsTable, attendanceTable, certificatesTable, studentHistoryTable, studentPeriodsTable } from "@workspace/db";
-import { eq, ilike, sql, and, or, desc, inArray } from "drizzle-orm";
+import {
+  studentsTable,
+  coursesTable,
+  teachersTable,
+  paymentsTable,
+  attendanceTable,
+  certificatesTable,
+  examsTable,
+  studentHistoryTable,
+} from "@workspace/db";
+import { eq, ilike, sql, and, or, desc } from "drizzle-orm";
 import { CreateStudentBody, GetStudentsQueryParams } from "@workspace/api-zod";
 import { syncPeriods } from "./periods";
+import {
+  addMonthsSafe,
+  calcAge,
+  computeStudentBalance,
+  fetchStudentBalances,
+  normalizeDateInput,
+  toDateStr,
+} from "../lib/billing";
+import { requirePermission } from "../middlewares/auth";
 
 const router = Router();
-
-function calcAge(birthDate: string): number {
-  const today = new Date();
-  const birth = new Date(birthDate);
-  let age = today.getFullYear() - birth.getFullYear();
-  const m = today.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
-  return age;
-}
-
-function toDateStr(d: Date): string {
-  return d.toISOString().split("T")[0];
-}
-
-/**
- * To'lov davri hisoblash algoritmi:
- * - Har bir davr o'quvchining startDate sanasidan boshlanadi
- * - Keyingi davr startDate + N oy (ayning oxirgi kuniga klamp qilinadi)
- * - Masalan: 31-yan → 28/29-fev, keyin 31-mart
- * - addMonthsSafe: original kunni saqlash, lekin oy tugaganda klamp qilish
- */
-function addMonthsSafe(baseDate: Date, months: number): Date {
-  const originalDay = baseDate.getDate();
-  // 1-kunga o'rnatib, oy qo'shish — overflow yo'q
-  const result = new Date(baseDate.getFullYear(), baseDate.getMonth() + months, 1);
-  // O'sha oyning oxirgi kuni
-  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
-  result.setDate(Math.min(originalDay, lastDay));
-  return result;
-}
 
 function getPaymentPeriod(startDateStr: string, today: Date = new Date()) {
   const start = new Date(startDateStr + "T00:00:00");
   let n = 0;
-  // n-davr: [addMonths(start, n), addMonths(start, n+1))
   while (true) {
     const periodEnd = addMonthsSafe(start, n + 1);
     if (today < periodEnd) break;
     n++;
-    if (n > 120) break; // 10 yil — cheksiz loop oldini olish
+    if (n > 120) break;
   }
   const periodStart = addMonthsSafe(start, n);
   const periodEnd = addMonthsSafe(start, n + 1);
@@ -57,7 +44,7 @@ function getPaymentPeriod(startDateStr: string, today: Date = new Date()) {
   };
 }
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const query = GetStudentsQueryParams.safeParse(req.query);
   const page = query.success ? (query.data.page ?? 1) : 1;
   const limit = query.success ? (query.data.limit ?? 20) : 20;
@@ -107,40 +94,11 @@ router.get("/", async (req, res) => {
     .leftJoin(coursesTable, eq(studentsTable.courseId, coursesTable.id))
     .leftJoin(teachersTable, eq(studentsTable.teacherId, teachersTable.id))
     .where(where)
+    .orderBy(desc(studentsTable.id))
     .limit(limit)
     .offset(offset);
 
-  // Balans = jami_to'lovlar - (jami_kelgan_kunlari × kunlik_tarif)
-  // Batch: har bir o'quvchi uchun jami to'lovlar va kelgan kunlar
-  const studentIds = students.map(s => s.id);
-  const paymentMap = new Map<number, number>();
-  const presentMap = new Map<number, number>();
-
-  if (studentIds.length > 0) {
-    const [payRows, attRows] = await Promise.all([
-      db.select({
-        studentId: paymentsTable.studentId,
-        totalPaid: sql<string>`COALESCE(SUM(${paymentsTable.amount}), 0)::text`,
-      })
-      .from(paymentsTable)
-      .where(inArray(paymentsTable.studentId, studentIds))
-      .groupBy(paymentsTable.studentId),
-
-      db.select({
-        studentId: attendanceTable.studentId,
-        presentDays: sql<number>`COUNT(*)::int`,
-      })
-      .from(attendanceTable)
-      .where(and(
-        inArray(attendanceTable.studentId, studentIds),
-        eq(attendanceTable.status, "present")
-      ))
-      .groupBy(attendanceTable.studentId),
-    ]);
-
-    for (const r of payRows) paymentMap.set(r.studentId, parseFloat(r.totalPaid) || 0);
-    for (const r of attRows) presentMap.set(r.studentId, r.presentDays || 0);
-  }
+  const { paymentMap, presentMap } = await fetchStudentBalances(students.map(s => s.id));
 
   const data = students.map(s => {
     const courseMonthlyFee = parseFloat(s.courseMonthlyFee as string) || 0;
@@ -148,22 +106,20 @@ router.get("/", async (req, res) => {
     const monthlyFee = customMonthlyFee ?? courseMonthlyFee;
     const weeklyDays = s.weeklyDays ?? 5;
     const openingBalance = parseFloat(s.openingBalance as string) || 0;
-
-    // Kunlik tarif: oylik to'lov / oyiga o'rtacha dars kunlari
-    const avgDaysPerMonth = weeklyDays === 3 ? 12 : 20;
-    const dailyRate = monthlyFee > 0 ? monthlyFee / avgDaysPerMonth : 0;
-
     const totalPaid = paymentMap.get(s.id) ?? 0;
     const presentDays = presentMap.get(s.id) ?? 0;
-    // Balans = boshlang'ich balans + jami to'lovlar - (kelgan_kunlar × kunlik_tarif)
-    const balance = openingBalance + totalPaid - presentDays * dailyRate;
-    const netDebt = balance < 0 ? Math.abs(balance) : 0;
-    const netCredit = balance > 0 ? balance : 0;
+    const { dailyRate, balance, netDebt, netCredit } = computeStudentBalance({
+      monthlyFee,
+      weeklyDays,
+      openingBalance,
+      totalPaid,
+      presentDays,
+    });
 
     return {
       ...s,
       age: calcAge(s.birthDate),
-      debt: parseFloat(s.debt as string),
+      debt: netDebt,
       netDebt,
       netCredit,
       balance,
@@ -184,7 +140,7 @@ router.get("/", async (req, res) => {
   return res.json({ data, total, page, totalPages: Math.ceil(total / limit) });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("oquvchilar", "canCreate"), async (req, res) => {
   const parsed = CreateStudentBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
   const { fullName, birthDate, phone, extraPhone, startDate, courseId, teacherId, shift, status, weeklyDays, customMonthlyFee } = parsed.data;
@@ -199,10 +155,10 @@ router.post("/", async (req, res) => {
     .insert(studentsTable)
     .values({
       fullName,
-      birthDate: (birthDate instanceof Date ? birthDate : new Date(birthDate)).toISOString().split("T")[0],
+      birthDate: normalizeDateInput(birthDate as Date | string),
       phone,
       extraPhone: extraPhone ?? null,
-      startDate: (startDate instanceof Date ? startDate : new Date(startDate)).toISOString().split("T")[0],
+      startDate: normalizeDateInput(startDate as Date | string),
       courseId,
       teacherId,
       shift,
@@ -218,10 +174,11 @@ router.post("/", async (req, res) => {
   const courseMonthlyFee = course ? parseFloat(course.monthlyFee as string) : 0;
   const customFee = student.customMonthlyFee ? parseFloat(student.customMonthlyFee as string) : null;
 
-  // Birinchi o'quv davrini avtomatik yaratish
   try {
     await syncPeriods(student.id);
-  } catch (_) { /* period yaratish xatosi asosiy jarayonga ta'sir qilmasin */ }
+  } catch (_) {
+    // Non-blocking initial period creation
+  }
 
   return res.status(201).json({
     ...student,
@@ -237,8 +194,8 @@ router.post("/", async (req, res) => {
   });
 });
 
-// To'lov ma'lumotlari — /:id/payment-info must come before /:id
-router.get("/:id/payment-info", async (req, res) => {
+// /:id/payment-info must come before /:id
+router.get("/:id/payment-info", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
@@ -247,7 +204,8 @@ router.get("/:id/payment-info", async (req, res) => {
       id: studentsTable.id,
       fullName: studentsTable.fullName,
       startDate: studentsTable.startDate,
-      debt: studentsTable.debt,
+      weeklyDays: studentsTable.weeklyDays,
+      openingBalance: studentsTable.openingBalance,
       customMonthlyFee: studentsTable.customMonthlyFee,
       courseMonthlyFee: coursesTable.monthlyFee,
     })
@@ -264,30 +222,30 @@ router.get("/:id/payment-info", async (req, res) => {
   const today = new Date();
   const period = getPaymentPeriod(row.startDate, today);
 
-  // Joriy davr uchun to'langan summani hisoblash
-  const paidRows = await db
-    .select({ amount: paymentsTable.amount })
-    .from(paymentsTable)
-    .where(
-      and(
-        eq(paymentsTable.studentId, id),
-        sql`${paymentsTable.date} >= ${period.periodStart}`,
-        sql`${paymentsTable.date} < ${period.periodEnd}`
-      )
-    );
+  const [paidRows, { paymentMap, presentMap }] = await Promise.all([
+    db
+      .select({ amount: paymentsTable.amount })
+      .from(paymentsTable)
+      .where(
+        and(
+          eq(paymentsTable.studentId, id),
+          sql`${paymentsTable.date} >= ${period.periodStart}`,
+          sql`${paymentsTable.date} < ${period.periodEnd}`,
+        ),
+      ),
+    fetchStudentBalances([id]),
+  ]);
+
   const totalPaidCurrentPeriod = paidRows.reduce((s, p) => s + parseFloat(p.amount as string), 0);
+  const totalPaid = paymentMap.get(id) ?? 0;
+  const { netDebt: debt } = computeStudentBalance({
+    monthlyFee,
+    weeklyDays: row.weeklyDays,
+    openingBalance: parseFloat((row.openingBalance as string) || "0"),
+    totalPaid,
+    presentDays: presentMap.get(id) ?? 0,
+  });
 
-  // Jami to'langan (barcha vaqt)
-  const allPaidRows = await db
-    .select({ amount: paymentsTable.amount })
-    .from(paymentsTable)
-    .where(eq(paymentsTable.studentId, id));
-  const totalPaid = allPaidRows.reduce((s, p) => s + parseFloat(p.amount as string), 0);
-
-  // Jami qarzdorlik = DB dagi debt maydoni (yangilanib boradi)
-  const debt = parseFloat(row.debt as string);
-
-  // Joriy davr to'lov holati
   let paymentStatus: "paid" | "partial" | "unpaid" | "overdue";
   const todayStr = toDateStr(today);
   const isPastDue = todayStr > period.periodEnd;
@@ -317,9 +275,7 @@ router.get("/:id/payment-info", async (req, res) => {
   });
 });
 
-// GET /api/students/:id/monthly-history
-// O'quvchi uchun oyma-oy hisob-kitob tarixi (yangi formula)
-router.get("/:id/monthly-history", async (req, res) => {
+router.get("/:id/monthly-history", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
@@ -340,46 +296,45 @@ router.get("/:id/monthly-history", async (req, res) => {
   const courseMonthlyFee = parseFloat(student.courseMonthlyFee as string) || 0;
   const customMonthlyFee = student.customMonthlyFee ? parseFloat(student.customMonthlyFee as string) : null;
   const monthlyFee = customMonthlyFee ?? courseMonthlyFee;
-  const weeklyDays = student.weeklyDays || 5;
-  const avgDaysPerMonth = weeklyDays === 3 ? 12 : 20;
-  const dailyRate = monthlyFee > 0 ? monthlyFee / avgDaysPerMonth : 0;
   const openingBalance = parseFloat(student.openingBalance as string) || 0;
+  const { dailyRate } = computeStudentBalance({
+    monthlyFee,
+    weeklyDays: student.weeklyDays,
+    openingBalance,
+    totalPaid: 0,
+    presentDays: 0,
+  });
 
-  // Davomad oyma-oy (GROUP BY month)
-  const attByMonth = await db
-    .select({
-      month: sql<string>`to_char(date_trunc('month', ${attendanceTable.date}::date), 'YYYY-MM')`,
-      presentDays: sql<number>`count(*) filter (where ${attendanceTable.status} = 'present')::int`,
-      absentDays: sql<number>`count(*) filter (where ${attendanceTable.status} = 'absent')::int`,
-      excusedDays: sql<number>`count(*) filter (where ${attendanceTable.status} = 'excused')::int`,
-    })
-    .from(attendanceTable)
-    .where(eq(attendanceTable.studentId, id))
-    .groupBy(sql`date_trunc('month', ${attendanceTable.date}::date)`)
-    .orderBy(sql`date_trunc('month', ${attendanceTable.date}::date)`);
-
-  // To'lovlar oyma-oy (GROUP BY month)
-  const payByMonth = await db
-    .select({
-      month: sql<string>`to_char(date_trunc('month', ${paymentsTable.date}::date), 'YYYY-MM')`,
-      paidAmount: sql<string>`coalesce(sum(${paymentsTable.amount}), 0)`,
-    })
-    .from(paymentsTable)
-    .where(eq(paymentsTable.studentId, id))
-    .groupBy(sql`date_trunc('month', ${paymentsTable.date}::date)`)
-    .orderBy(sql`date_trunc('month', ${paymentsTable.date}::date)`);
-
-  // Oylar to'plamini birlashtirish
-  const allMonths = new Set([
-    ...attByMonth.map(r => r.month),
-    ...payByMonth.map(r => r.month),
+  const [attByMonth, payByMonth] = await Promise.all([
+    db
+      .select({
+        month: sql<string>`to_char(date_trunc('month', ${attendanceTable.date}::date), 'YYYY-MM')`,
+        presentDays: sql<number>`count(*) filter (where ${attendanceTable.status} = 'present')::int`,
+        absentDays: sql<number>`count(*) filter (where ${attendanceTable.status} = 'absent')::int`,
+        excusedDays: sql<number>`count(*) filter (where ${attendanceTable.status} = 'excused')::int`,
+      })
+      .from(attendanceTable)
+      .where(eq(attendanceTable.studentId, id))
+      .groupBy(sql`date_trunc('month', ${attendanceTable.date}::date)`)
+      .orderBy(sql`date_trunc('month', ${attendanceTable.date}::date)`),
+    db
+      .select({
+        month: sql<string>`to_char(date_trunc('month', ${paymentsTable.date}::date), 'YYYY-MM')`,
+        paidAmount: sql<string>`coalesce(sum(${paymentsTable.amount}), 0)`,
+      })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.studentId, id))
+      .groupBy(sql`date_trunc('month', ${paymentsTable.date}::date)`)
+      .orderBy(sql`date_trunc('month', ${paymentsTable.date}::date)`),
   ]);
-  const sortedMonths = Array.from(allMonths).sort();
+
+  const sortedMonths = Array.from(
+    new Set([...attByMonth.map(r => r.month), ...payByMonth.map(r => r.month)]),
+  ).sort();
 
   const attMap = new Map(attByMonth.map(r => [r.month, r]));
   const payMap = new Map(payByMonth.map(r => [r.month, parseFloat(r.paidAmount) || 0]));
 
-  // Kumulyativ hisoblar
   let cumulativePaid = 0;
   let cumulativePresent = 0;
 
@@ -414,7 +369,7 @@ router.get("/:id/monthly-history", async (req, res) => {
   return res.json({ months, dailyRate: Math.round(dailyRate), monthlyFee, openingBalance });
 });
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [student] = await db
@@ -445,23 +400,34 @@ router.get("/:id", async (req, res) => {
     .leftJoin(teachersTable, eq(studentsTable.teacherId, teachersTable.id))
     .where(eq(studentsTable.id, id));
   if (!student) return res.status(404).json({ error: "O'quvchi topilmadi" });
+
   const courseMonthlyFee = parseFloat(student.courseMonthlyFee as string) || 0;
   const customMonthlyFee = student.customMonthlyFee ? parseFloat(student.customMonthlyFee as string) : null;
+  const monthlyFee = customMonthlyFee ?? courseMonthlyFee;
+  const { paymentMap, presentMap } = await fetchStudentBalances([id]);
+  const { netDebt } = computeStudentBalance({
+    monthlyFee,
+    weeklyDays: student.weeklyDays,
+    openingBalance: parseFloat((student.openingBalance as string) || "0"),
+    totalPaid: paymentMap.get(id) ?? 0,
+    presentDays: presentMap.get(id) ?? 0,
+  });
+
   return res.json({
     ...student,
     age: calcAge(student.birthDate),
-    debt: parseFloat(student.debt as string),
+    debt: netDebt,
     weeklyDays: student.weeklyDays ?? 5,
     scheduleDays: student.scheduleDays ?? "1,2,3,4,5",
     courseName: student.courseName || "",
     teacherName: student.teacherName || "",
     courseMonthlyFee,
     customMonthlyFee,
-    monthlyFee: customMonthlyFee ?? courseMonthlyFee,
+    monthlyFee,
   });
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("oquvchilar", "canUpdate"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const parsed = CreateStudentBody.safeParse(req.body);
@@ -487,16 +453,16 @@ router.put("/:id", async (req, res) => {
     .where(eq(studentsTable.id, id));
   if (!existing) return res.status(404).json({ error: "O'quvchi topilmadi" });
 
-  const changedBy = (req.session as any)?.user?.username ?? "admin";
+  const changedBy = req.authUser?.username ?? "admin";
 
   const [updated] = await db
     .update(studentsTable)
     .set({
       fullName,
-      birthDate: (birthDate instanceof Date ? birthDate : new Date(birthDate)).toISOString().split("T")[0],
+      birthDate: normalizeDateInput(birthDate as Date | string),
       phone,
       extraPhone: extraPhone ?? null,
-      startDate: (startDate instanceof Date ? startDate : new Date(startDate)).toISOString().split("T")[0],
+      startDate: normalizeDateInput(startDate as Date | string),
       courseId,
       teacherId,
       shift,
@@ -552,7 +518,7 @@ router.put("/:id", async (req, res) => {
   });
 });
 
-router.get("/:id/history", async (req, res) => {
+router.get("/:id/history", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const history = await db
@@ -563,18 +529,30 @@ router.get("/:id/history", async (req, res) => {
   return res.json({ data: history });
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("oquvchilar", "canDelete"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
-  const [payCount] = await db.select({ count: sql<number>`count(*)::int` }).from(paymentsTable).where(eq(paymentsTable.studentId, id));
-  if (payCount.count > 0) {
-    return res.status(409).json({ error: `Bu o'quvchiga ${payCount.count} ta to'lov bog'liq. Avval to'lovlarni o'chiring.` });
+  const payCount = await db.transaction(async tx => {
+    const [resCount] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.studentId, id));
+    if (resCount.count > 0) return resCount.count;
+
+    await tx.delete(examsTable).where(eq(examsTable.studentId, id));
+    await tx.delete(attendanceTable).where(eq(attendanceTable.studentId, id));
+    await tx.delete(certificatesTable).where(eq(certificatesTable.studentId, id));
+    await tx.delete(studentsTable).where(eq(studentsTable.id, id));
+    return 0;
+  });
+
+  if (payCount > 0) {
+    return res.status(409).json({
+      error: `Bu o'quvchiga ${payCount} ta to'lov bog'liq. Avval to'lovlarni o'chiring.`,
+    });
   }
 
-  await db.delete(attendanceTable).where(eq(attendanceTable.studentId, id));
-  await db.delete(certificatesTable).where(eq(certificatesTable.studentId, id));
-  await db.delete(studentsTable).where(eq(studentsTable.id, id));
   return res.status(204).send();
 });
 

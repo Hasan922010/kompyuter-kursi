@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "hello": "tsx ./src/hello.ts",
     "seed-init": "tsx ./src/seed-init.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

@@ -22,6 +22,7 @@ COPY . .
 RUN pnpm run build:prod && pnpm store prune && mkdir -p /app/uploads
 
 ENV NODE_ENV=production
+ENV TZ=Asia/Tashkent
 ENV PORT=8080
 ENV UPLOADS_DIR=/app/uploads
 
