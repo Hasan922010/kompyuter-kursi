@@ -1,0 +1,52 @@
+name: Deploy to Server
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-kompyuter-kursi
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.SERVER_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "${{ secrets.SERVER_PORT || 22 }}" -H "${{ secrets.SERVER_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Sync code to server
+        run: |
+          rsync -az --delete \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.env' \
+            --exclude='.env.local' \
+            --exclude='.deploy_key*' \
+            --exclude='backups' \
+            --exclude='node_modules' \
+            --exclude='attached_assets' \
+            --exclude='dist' \
+            -e "ssh -p ${{ secrets.SERVER_PORT || 22 }}" \
+            ./ "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/kompyuter-kursi/"
+
+      - name: Rebuild app and verify
+        run: |
+          ssh -p "${{ secrets.SERVER_PORT || 22 }}" "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}" << 'EOF'
+            set -e
+            cd /opt/kompyuter-kursi
+            docker compose up -d --build app
+            docker compose exec -T app pnpm run test
+            for i in 1 2 3 4 5; do
+              curl -fsS http://127.0.0.1:8081/api/healthz && exit 0
+              sleep 2
+            done
+            exit 1
+          EOF

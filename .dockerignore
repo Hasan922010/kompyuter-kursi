@@ -1,6 +1,7 @@
 .git
 .env
 .env.local
+.deploy_key*
 backups
 node_modules
 **/node_modules

@@ -47,6 +47,7 @@ Thumbs.db
 # Env
 .env
 .env.local
+.deploy_key*
 backups/
 
 # Replit
