@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { expensesTable } from "@workspace/db";
-import { eq, gte, lte, and, sql } from "drizzle-orm";
+import { eq, gte, lte, and, sql, desc } from "drizzle-orm";
 import { CreateExpenseBody, GetExpensesQueryParams } from "@workspace/api-zod";
+import { requirePermission } from "../middlewares/auth";
 
 const router = Router();
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("xarajatlar", "canView"), async (req, res) => {
   const query = GetExpensesQueryParams.safeParse(req.query);
   const page = query.success ? (query.data.page ?? 1) : 1;
   const limit = query.success ? (query.data.limit ?? 20) : 20;
@@ -25,13 +26,13 @@ router.get("/", async (req, res) => {
     .where(where);
   const total = countResult.count;
 
-  const expenses = await db.select().from(expensesTable).where(where).limit(limit).offset(offset);
+  const expenses = await db.select().from(expensesTable).where(where).orderBy(desc(expensesTable.id)).limit(limit).offset(offset);
 
   const data = expenses.map(e => ({ ...e, amount: parseFloat(e.amount as string) }));
   return res.json({ data, total, page, totalPages: Math.ceil(total / limit) });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("xarajatlar", "canCreate"), async (req, res) => {
   const parsed = CreateExpenseBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
   const { name, amount, date, note } = parsed.data;
@@ -42,7 +43,7 @@ router.post("/", async (req, res) => {
   return res.status(201).json({ ...expense, amount: parseFloat(expense.amount as string) });
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("xarajatlar", "canUpdate"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const parsed = CreateExpenseBody.safeParse(req.body);
@@ -57,7 +58,7 @@ router.put("/:id", async (req, res) => {
   return res.json({ ...updated, amount: parseFloat(updated.amount as string) });
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("xarajatlar", "canDelete"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   await db.delete(expensesTable).where(eq(expensesTable.id, id));

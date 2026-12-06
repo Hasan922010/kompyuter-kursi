@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { groupsTable, teachersTable, coursesTable, studentsTable } from "@workspace/db";
 import { eq, ilike, and, sql } from "drizzle-orm";
+import { requireAdmin } from "../middlewares/auth";
 
 const router = Router();
 
@@ -34,22 +35,25 @@ router.get("/", async (req, res) => {
     .leftJoin(coursesTable, eq(groupsTable.courseId, coursesTable.id))
     .where(where);
 
-  const groupIds = groups.map(g => g.id);
+  const countRows = await db
+    .select({
+      teacherId: studentsTable.teacherId,
+      shift: studentsTable.shift,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(studentsTable)
+    .where(eq(studentsTable.status, "active"))
+    .groupBy(studentsTable.teacherId, studentsTable.shift);
 
-  // Count students per group (by matching teacher+shift)
-  const studentCounts: Record<number, number> = {};
-  for (const g of groups) {
-    const [cnt] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(studentsTable)
-      .where(and(eq(studentsTable.teacherId, g.teacherId), eq(studentsTable.shift, g.shift), eq(studentsTable.status, "active")));
-    studentCounts[g.id] = cnt.count;
-  }
+  const countMap = new Map(countRows.map(r => [`${r.teacherId}:${r.shift}`, r.count]));
 
-  return res.json({ data: groups.map(g => ({ ...g, studentCount: studentCounts[g.id] ?? 0 })), total: groups.length });
+  return res.json({
+    data: groups.map(g => ({ ...g, studentCount: countMap.get(`${g.teacherId}:${g.shift}`) ?? 0 })),
+    total: groups.length,
+  });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requireAdmin, async (req, res) => {
   const { name, teacherId, courseId, shift, scheduleDays, status } = req.body;
   if (!name || !teacherId || !courseId || !shift) {
     return res.status(400).json({ error: "Nomi, o'qituvchi, kurs va smena majburiy" });
@@ -89,7 +93,7 @@ router.get("/:id", async (req, res) => {
   return res.json(group);
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const { name, teacherId, courseId, shift, scheduleDays, status } = req.body;
@@ -104,7 +108,7 @@ router.put("/:id", async (req, res) => {
   return res.json(updated);
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   await db.delete(groupsTable).where(eq(groupsTable.id, id));

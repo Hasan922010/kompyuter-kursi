@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import router from "./routes";
 import { UPLOADS_DIR } from "./routes/upload";
+import { requireAuth } from "./middlewares/auth";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -60,11 +61,14 @@ app.use(
 app.use("/api/uploads", express.static(UPLOADS_DIR));
 
 app.use("/api", (req, res, next) => {
-  if (req.method === "GET") return next();
-  if (req.path.startsWith("/auth/") || req.path.startsWith("/uploads/") || req.path.startsWith("/storage/")) return next();
-  const userId = (req.session as any)?.userId;
-  if (!userId) return res.status(401).json({ error: "Kirish talab etiladi. Iltimos tizimga kiring." });
-  next();
+  if (req.path.startsWith("/auth/")) return next();
+  if (
+    req.method === "GET" &&
+    (req.path === "/healthz" || req.path === "/settings" || req.path.startsWith("/uploads/"))
+  ) {
+    return next();
+  }
+  return requireAuth(req, res, next);
 });
 
 app.use("/api", router);

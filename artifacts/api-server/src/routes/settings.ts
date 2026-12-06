@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { settingsTable } from "@workspace/db";
 import { UpdateSettingsBody } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
+import { requireAdmin } from "../middlewares/auth";
 
 const router = Router();
 
@@ -45,7 +46,7 @@ router.get("/", async (req, res) => {
   return res.json(settingsToResponse(settings));
 });
 
-router.put("/", async (req, res) => {
+router.put("/", requireAdmin, async (req, res) => {
   const parsed = UpdateSettingsBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
 

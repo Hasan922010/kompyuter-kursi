@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { coursesTable, teachersTable, studentsTable } from "@workspace/db";
-import { eq, ilike, sql, and } from "drizzle-orm";
+import { eq, ilike, sql, desc } from "drizzle-orm";
 import { CreateCourseBody, GetCoursesQueryParams } from "@workspace/api-zod";
+import { requirePermission } from "../middlewares/auth";
 
 const router = Router();
 
@@ -35,6 +36,7 @@ router.get("/", async (req, res) => {
     .from(coursesTable)
     .leftJoin(teachersTable, eq(coursesTable.teacherId, teachersTable.id))
     .where(where)
+    .orderBy(desc(coursesTable.id))
     .limit(limit)
     .offset(offset);
 
@@ -54,7 +56,7 @@ router.get("/", async (req, res) => {
   return res.json({ data, total, page, totalPages: Math.ceil(total / limit) });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("kurslar", "canCreate"), async (req, res) => {
   const parsed = CreateCourseBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
   const { name, duration, monthlyFee, teacherId, shift, note } = parsed.data;
@@ -83,10 +85,11 @@ router.get("/:id", async (req, res) => {
     .leftJoin(teachersTable, eq(coursesTable.teacherId, teachersTable.id))
     .where(eq(coursesTable.id, id));
   if (!course) return res.status(404).json({ error: "Kurs topilmadi" });
-  return res.json({ ...course, monthlyFee: parseFloat(course.monthlyFee as string), studentCount: 0 });
+  const [cnt] = await db.select({ count: sql<number>`count(*)::int` }).from(studentsTable).where(eq(studentsTable.courseId, id));
+  return res.json({ ...course, monthlyFee: parseFloat(course.monthlyFee as string), studentCount: cnt?.count ?? 0 });
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("kurslar", "canUpdate"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const parsed = CreateCourseBody.safeParse(req.body);
@@ -101,7 +104,7 @@ router.put("/:id", async (req, res) => {
   return res.json({ ...updated, monthlyFee: parseFloat(updated.monthlyFee as string), studentCount: 0 });
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("kurslar", "canDelete"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 

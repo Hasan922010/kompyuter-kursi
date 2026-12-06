@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { teachersTable, studentsTable, usersTable } from "@workspace/db";
-import { eq, ilike, sql, and } from "drizzle-orm";
+import { eq, ilike, sql, and, desc } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { CreateTeacherBody, GetTeachersQueryParams } from "@workspace/api-zod";
+import { requirePermission } from "../middlewares/auth";
 
 const router = Router();
 
@@ -26,7 +27,7 @@ router.get("/", async (req, res) => {
     .where(where);
   const total = countResult.count;
 
-  const teachers = await db.select().from(teachersTable).where(where).limit(limit).offset(offset);
+  const teachers = await db.select().from(teachersTable).where(where).orderBy(desc(teachersTable.id)).limit(limit).offset(offset);
 
   const studentCounts = await db
     .select({ teacherId: studentsTable.teacherId, count: sql<number>`count(*)::int` })
@@ -39,7 +40,7 @@ router.get("/", async (req, res) => {
   return res.json({ data, total, page, totalPages: Math.ceil(total / limit) });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("oqituvchilar", "canCreate"), async (req, res) => {
   const { createLogin, loginUsername, loginPassword, confirmPassword, ...rest } = req.body;
   const parsed = CreateTeacherBody.safeParse(rest);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
@@ -74,10 +75,11 @@ router.get("/:id", async (req, res) => {
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [teacher] = await db.select().from(teachersTable).where(eq(teachersTable.id, id));
   if (!teacher) return res.status(404).json({ error: "O'qituvchi topilmadi" });
-  return res.json({ ...teacher, studentCount: 0 });
+  const [cnt] = await db.select({ count: sql<number>`count(*)::int` }).from(studentsTable).where(eq(studentsTable.teacherId, id));
+  return res.json({ ...teacher, studentCount: cnt?.count ?? 0 });
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("oqituvchilar", "canUpdate"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const { loginUsername, loginPassword, confirmPassword, userStatus, ...rest } = req.body;
@@ -106,7 +108,7 @@ router.put("/:id", async (req, res) => {
   return res.json({ ...updated, studentCount: 0 });
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("oqituvchilar", "canDelete"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 

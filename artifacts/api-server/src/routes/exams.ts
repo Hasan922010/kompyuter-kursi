@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { examsTable, studentsTable, coursesTable } from "@workspace/db";
 import { eq, ilike, and, sql, desc } from "drizzle-orm";
+import { requireAdmin } from "../middlewares/auth";
 
 const router = Router();
 
@@ -47,7 +48,7 @@ router.get("/", async (req, res) => {
   });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requireAdmin, async (req, res) => {
   const { studentId, title, date, maxScore, score, notes } = req.body;
   if (!studentId || !title || !date) {
     return res.status(400).json({ error: "O'quvchi, sarlavha va sana majburiy" });
@@ -63,7 +64,7 @@ router.post("/", async (req, res) => {
   return res.status(201).json({ ...exam, score: parseFloat(exam.score as string), maxScore: parseFloat(exam.maxScore as string) });
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const { studentId, title, date, maxScore, score, notes } = req.body;
@@ -75,7 +76,7 @@ router.put("/:id", async (req, res) => {
   return res.json({ ...updated, score: parseFloat(updated.score as string), maxScore: parseFloat(updated.maxScore as string) });
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   await db.delete(examsTable).where(eq(examsTable.id, id));
@@ -85,22 +86,21 @@ router.delete("/:id", async (req, res) => {
 // Summary stats per student
 router.get("/stats", async (req, res) => {
   const teacherId = req.query.teacherId ? Number(req.query.teacherId) : undefined;
-  const conditions = teacherId ? [eq(studentsTable.teacherId, teacherId)] : [];
+  const where = teacherId ? eq(studentsTable.teacherId, teacherId) : undefined;
 
-  const students = await db.select({ id: studentsTable.id, fullName: studentsTable.fullName })
-    .from(studentsTable)
-    .where(conditions.length ? and(...conditions) : undefined);
+  const rows = await db
+    .select({
+      studentId: studentsTable.id,
+      studentName: studentsTable.fullName,
+      examCount: sql<number>`count(${examsTable.id})::int`,
+      avgPercentage: sql<number>`round(avg(case when ${examsTable.maxScore}::numeric > 0 then (${examsTable.score}::numeric / ${examsTable.maxScore}::numeric) * 100 else 0 end))::int`,
+    })
+    .from(examsTable)
+    .innerJoin(studentsTable, eq(examsTable.studentId, studentsTable.id))
+    .where(where)
+    .groupBy(studentsTable.id, studentsTable.fullName);
 
-  const result = [];
-  for (const s of students) {
-    const exams = await db.select({ score: examsTable.score, maxScore: examsTable.maxScore })
-      .from(examsTable)
-      .where(eq(examsTable.studentId, s.id));
-    if (exams.length === 0) continue;
-    const avgPct = exams.reduce((sum, e) => sum + (parseFloat(e.score as string) / parseFloat(e.maxScore as string)), 0) / exams.length * 100;
-    result.push({ studentId: s.id, studentName: s.fullName, examCount: exams.length, avgPercentage: Math.round(avgPct) });
-  }
-  return res.json({ data: result });
+  return res.json({ data: rows });
 });
 
 export default router;
