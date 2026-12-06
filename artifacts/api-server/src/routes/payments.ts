@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { paymentsTable, studentsTable, coursesTable } from "@workspace/db";
+import { paymentsTable, studentsTable, coursesTable, settingsTable } from "@workspace/db";
 import { eq, and, gte, lte, sql, desc } from "drizzle-orm";
 import { CreatePaymentBody, GetPaymentsQueryParams } from "@workspace/api-zod";
 import { findActivePeriod, syncPeriods } from "./periods";
-import { normalizeDateInput } from "../lib/billing";
+import { isPeriodLocked, normalizeDateInput } from "../lib/billing";
 import { requireAnyPermission, requirePermission, resolveScopedTeacherId } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 
@@ -23,9 +23,11 @@ router.get(
     const studentId = query.success ? query.data.studentId : undefined;
     const startDate = query.success ? query.data.startDate : undefined;
     const endDate = query.success ? query.data.endDate : undefined;
+    const includeCancelled = req.query.includeCancelled === "true";
     const offset = (page - 1) * limit;
 
     const conditions = [];
+    if (!includeCancelled) conditions.push(eq(paymentsTable.status, "active"));
     if (studentId) conditions.push(eq(paymentsTable.studentId, studentId));
     if (startDate) conditions.push(gte(paymentsTable.date, startDate as unknown as string));
     if (endDate) conditions.push(lte(paymentsTable.date, endDate as unknown as string));
@@ -54,8 +56,14 @@ router.get(
         date: paymentsTable.date,
         note: paymentsTable.note,
         receiptNumber: paymentsTable.receiptNumber,
+        fiscalReceiptNumber: paymentsTable.fiscalReceiptNumber,
         periodStart: paymentsTable.periodStart,
         periodEnd: paymentsTable.periodEnd,
+        status: paymentsTable.status,
+        createdBy: paymentsTable.createdBy,
+        cancelledAt: paymentsTable.cancelledAt,
+        cancelledBy: paymentsTable.cancelledBy,
+        cancelReason: paymentsTable.cancelReason,
       })
       .from(paymentsTable)
       .leftJoin(studentsTable, eq(paymentsTable.studentId, studentsTable.id))
@@ -83,6 +91,15 @@ router.post("/", requirePermission("tolovlar", "canCreate"), async (req, res) =>
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
   const { studentId, amount, paymentType, date, note, periodStart, periodEnd } = parsed.data;
 
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: "To'lov summasi 0 dan katta bo'lishi kerak" });
+  }
+
+  const fiscalReceiptNumber =
+    typeof req.body.fiscalReceiptNumber === "string" && req.body.fiscalReceiptNumber.trim()
+      ? req.body.fiscalReceiptNumber.trim().slice(0, 100)
+      : null;
+
   const dateStr = normalizeDateInput(date as Date | string);
   const periodStartStr = periodStart ? normalizeDateInput(periodStart as Date | string) : null;
   const periodEndStr = periodEnd ? normalizeDateInput(periodEnd as Date | string) : null;
@@ -91,7 +108,6 @@ router.post("/", requirePermission("tolovlar", "canCreate"), async (req, res) =>
   const periodId = await findActivePeriod(studentId).catch(() => null);
 
   const payment = await db.transaction(async tx => {
-    // Serialize receipt number assignment across concurrent payments
     await tx.execute(sql`SELECT pg_advisory_xact_lock(9001)`);
     const [maxRow] = await tx
       .select({
@@ -111,8 +127,11 @@ router.post("/", requirePermission("tolovlar", "canCreate"), async (req, res) =>
         date: dateStr,
         note: note ?? null,
         receiptNumber,
+        fiscalReceiptNumber,
         periodStart: periodStartStr,
         periodEnd: periodEndStr,
+        status: "active",
+        createdBy: req.authUser?.username ?? null,
       })
       .returning();
 
@@ -138,8 +157,11 @@ router.post("/", requirePermission("tolovlar", "canCreate"), async (req, res) =>
       date: paymentsTable.date,
       note: paymentsTable.note,
       receiptNumber: paymentsTable.receiptNumber,
+      fiscalReceiptNumber: paymentsTable.fiscalReceiptNumber,
       periodStart: paymentsTable.periodStart,
       periodEnd: paymentsTable.periodEnd,
+      status: paymentsTable.status,
+      createdBy: paymentsTable.createdBy,
       createdAt: paymentsTable.createdAt,
     })
     .from(paymentsTable)
@@ -172,8 +194,14 @@ router.get("/:id", requirePermission("tolovlar", "canView"), async (req, res) =>
       date: paymentsTable.date,
       note: paymentsTable.note,
       receiptNumber: paymentsTable.receiptNumber,
+      fiscalReceiptNumber: paymentsTable.fiscalReceiptNumber,
       periodStart: paymentsTable.periodStart,
       periodEnd: paymentsTable.periodEnd,
+      status: paymentsTable.status,
+      createdBy: paymentsTable.createdBy,
+      cancelledAt: paymentsTable.cancelledAt,
+      cancelledBy: paymentsTable.cancelledBy,
+      cancelReason: paymentsTable.cancelReason,
     })
     .from(paymentsTable)
     .leftJoin(studentsTable, eq(paymentsTable.studentId, studentsTable.id))
@@ -190,28 +218,57 @@ router.get("/:id", requirePermission("tolovlar", "canView"), async (req, res) =>
   });
 });
 
+// Soft-cancel payment to preserve receipt sequence and accounting audit trail
 router.delete("/:id", requirePermission("tolovlar", "canDelete"), async (req, res) => {
   const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
-  const deleted = await db.transaction(async tx => {
+  const [settings] = await db.select({ lockDays: settingsTable.accountingLockDays }).from(settingsTable).limit(1);
+  const lockDays = settings?.lockDays ?? 30;
+  const cancelReason =
+    typeof req.body?.reason === "string" && req.body.reason.trim()
+      ? req.body.reason.trim().slice(0, 500)
+      : "Bekor qilindi";
+
+  const result = await db.transaction(async tx => {
     const [payment] = await tx
-      .select({ studentId: paymentsTable.studentId, amount: paymentsTable.amount })
+      .select({
+        studentId: paymentsTable.studentId,
+        amount: paymentsTable.amount,
+        date: paymentsTable.date,
+        status: paymentsTable.status,
+      })
       .from(paymentsTable)
       .where(eq(paymentsTable.id, id));
-    if (!payment) return null;
+    if (!payment) return { kind: "not_found" as const };
+    if (payment.status === "cancelled") return { kind: "already_cancelled" as const };
+    if (isPeriodLocked(payment.date, lockDays)) return { kind: "locked" as const };
 
-    await tx.delete(paymentsTable).where(eq(paymentsTable.id, id));
+    await tx
+      .update(paymentsTable)
+      .set({
+        status: "cancelled",
+        cancelledAt: new Date(),
+        cancelledBy: req.authUser?.username ?? null,
+        cancelReason,
+      })
+      .where(eq(paymentsTable.id, id));
+
     await tx
       .update(studentsTable)
       .set({ debt: sql`${studentsTable.debt} + ${parseFloat(payment.amount as string)}` })
       .where(eq(studentsTable.id, payment.studentId));
-    return payment;
+    return { kind: "ok" as const, studentId: payment.studentId };
   });
 
-  if (!deleted) return res.status(404).json({ error: "To'lov topilmadi" });
-  await syncPeriods(deleted.studentId).catch(err =>
-    logger.warn({ err, studentId: deleted.studentId }, "syncPeriods after payment delete failed"),
+  if (result.kind === "not_found") return res.status(404).json({ error: "To'lov topilmadi" });
+  if (result.kind === "already_cancelled") return res.status(409).json({ error: "To'lov allaqachon bekor qilingan" });
+  if (result.kind === "locked") {
+    return res.status(403).json({ error: `Yopilgan davrdagi (${lockDays} kundan eski) to'lovni bekor qilib bo'lmaydi` });
+  }
+
+  await syncPeriods(result.studentId).catch(err =>
+    logger.warn({ err, studentId: result.studentId }, "syncPeriods after payment cancel failed"),
   );
   return res.status(204).send();
 });

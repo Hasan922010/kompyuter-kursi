@@ -204,9 +204,12 @@ export default function Tolovlar() {
 </head>
 <body>
   <div class="org-name">${escapeHtml(orgName)}</div>
-  <div class="title">TO'LOV CHEKI</div>
+  ${(settings as any)?.taxId ? `<div class="center" style="font-size:7.5pt;">STIR: ${escapeHtml((settings as any).taxId)}</div>` : ""}
+  ${(settings as any)?.address ? `<div class="center" style="font-size:7pt;">${escapeHtml((settings as any).address)}</div>` : ""}
+  <div class="title">ICHKI TO'LOV KVITANSIYASI</div>
   <div class="divider"></div>
   <div class="row"><span class="label">Kvitansiya:</span><span class="bold">${escapeHtml(payment.receiptNumber || ("#" + payment.id))}</span></div>
+  ${payment.fiscalReceiptNumber ? `<div class="row"><span class="label">Fiskal chek:</span><span>${escapeHtml(payment.fiscalReceiptNumber)}</span></div>` : ""}
   <div class="row"><span class="label">Sana:</span><span>${escapeHtml(format(new Date(payment.date + 'T12:00:00'), "dd.MM.yyyy"))}</span></div>
   <div class="divider"></div>
   <div class="row"><span class="label">O'quvchi:</span><span></span></div>

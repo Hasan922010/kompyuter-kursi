@@ -42,8 +42,8 @@ router.get("/stats", async (_req, res) => {
   }
 
   const [payments, expenses] = await Promise.all([
-    db.select({ total: sql<string>`coalesce(sum(amount), 0)` }).from(paymentsTable),
-    db.select({ total: sql<string>`coalesce(sum(amount), 0)` }).from(expensesTable),
+    db.select({ total: sql<string>`coalesce(sum(amount), 0)` }).from(paymentsTable).where(eq(paymentsTable.status, "active")),
+    db.select({ total: sql<string>`coalesce(sum(amount), 0)` }).from(expensesTable).where(eq(expensesTable.status, "active")),
   ]);
 
   const totalPayments = parseFloat(payments[0]?.total || "0");

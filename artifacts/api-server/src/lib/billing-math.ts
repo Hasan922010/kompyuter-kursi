@@ -117,3 +117,24 @@ export function determineCertificateEligibility(
   }
   return { certificateType: null, reason: `Davomad yetarli emas (${days} kun, ${months} oy)`, age, months };
 }
+
+export function isPeriodLocked(dateStr: string, lockDays = 30, now: Date = new Date()): boolean {
+  if (lockDays <= 0) return false;
+  const entry = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(entry.getTime())) return false;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.floor((today.getTime() - entry.getTime()) / 86400000);
+  return diffDays > lockDays;
+}
+
+const PAYMENT_TYPE_UZ: Record<string, string> = {
+  cash: "Naqd",
+  card: "Karta",
+  click: "Click",
+  payme: "Payme",
+  bank: "Bank o'tkazma",
+};
+
+export function formatPaymentTypeUz(type: string): string {
+  return PAYMENT_TYPE_UZ[type] ?? type;
+}

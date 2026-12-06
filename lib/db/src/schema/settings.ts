@@ -26,6 +26,9 @@ export const settingsTable = pgTable("settings", {
   diplomaPrefix: varchar("diploma_prefix", { length: 50 }).default("DIP"),
   diplomaCounter: integer("diploma_counter").default(1),
   certNumberLength: integer("cert_number_length").default(4),
+  taxId: varchar("tax_id", { length: 50 }),
+  address: text("address"),
+  accountingLockDays: integer("accounting_lock_days").default(30),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

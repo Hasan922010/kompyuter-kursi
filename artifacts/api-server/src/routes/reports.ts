@@ -8,11 +8,12 @@ import {
   teachersTable,
   attendanceTable,
   studentPeriodsTable,
+  settingsTable,
 } from "@workspace/db";
 import { eq, gte, lte, and, sql, asc, inArray } from "drizzle-orm";
 import { GetFinancialReportQueryParams } from "@workspace/api-zod";
 import * as XLSX from "xlsx";
-import { computeStudentBalance, fetchStudentBalances } from "../lib/billing";
+import { computeStudentBalance, fetchStudentBalances, formatPaymentTypeUz } from "../lib/billing";
 import { requireAnyPermission, requirePermission, userHasPermission } from "../middlewares/auth";
 
 const router = Router();
@@ -71,13 +72,13 @@ router.get("/financial", requirePermission("hisobotlar", "canView"), async (req,
   const courseId = query.success ? query.data.courseId : undefined;
   const teacherId = query.success ? query.data.teacherId : undefined;
 
-  const payConditions = [];
+  const payConditions = [eq(paymentsTable.status, "active")];
   if (startDate) payConditions.push(gte(paymentsTable.date, startDate as unknown as string));
   if (endDate) payConditions.push(lte(paymentsTable.date, endDate as unknown as string));
   if (courseId) payConditions.push(eq(studentsTable.courseId, courseId));
   if (teacherId) payConditions.push(eq(studentsTable.teacherId, teacherId));
 
-  const expConditions = [];
+  const expConditions = [eq(expensesTable.status, "active")];
   if (startDate) expConditions.push(gte(expensesTable.date, startDate as unknown as string));
   if (endDate) expConditions.push(lte(expensesTable.date, endDate as unknown as string));
 
@@ -218,6 +219,7 @@ router.get("/students-billing", requirePermission("hisobotlar", "canView"), asyn
       .where(
         and(
           inArray(paymentsTable.studentId, ids),
+          eq(paymentsTable.status, "active"),
           sql`${paymentsTable.date} >= ${monthStart}`,
           sql`${paymentsTable.date} <= ${monthEnd}`,
         ),
@@ -495,47 +497,135 @@ router.get(
 router.get("/export/financial", requirePermission("hisobotlar", "canExport"), async (req, res) => {
   const startDate = req.query.startDate as string | undefined;
   const endDate = req.query.endDate as string | undefined;
+  const courseId = req.query.courseId ? Number(req.query.courseId) : undefined;
+  const teacherId = req.query.teacherId ? Number(req.query.teacherId) : undefined;
 
   const payConditions = [];
   if (startDate) payConditions.push(gte(paymentsTable.date, startDate));
   if (endDate) payConditions.push(lte(paymentsTable.date, endDate));
+  if (courseId) payConditions.push(eq(studentsTable.courseId, courseId));
+  if (teacherId) payConditions.push(eq(studentsTable.teacherId, teacherId));
 
   const expConditions = [];
   if (startDate) expConditions.push(gte(expensesTable.date, startDate));
   if (endDate) expConditions.push(lte(expensesTable.date, endDate));
 
-  const [payments, expenses] = await Promise.all([
+  const [payments, expenses, [org]] = await Promise.all([
     db
       .select({
+        id: paymentsTable.id,
+        receiptNumber: paymentsTable.receiptNumber,
+        fiscalReceiptNumber: paymentsTable.fiscalReceiptNumber,
         date: paymentsTable.date,
         amount: paymentsTable.amount,
         paymentType: paymentsTable.paymentType,
+        status: paymentsTable.status,
+        createdBy: paymentsTable.createdBy,
+        note: paymentsTable.note,
+        cancelledBy: paymentsTable.cancelledBy,
+        cancelReason: paymentsTable.cancelReason,
         studentName: studentsTable.fullName,
         courseName: coursesTable.name,
       })
       .from(paymentsTable)
       .leftJoin(studentsTable, eq(paymentsTable.studentId, studentsTable.id))
       .leftJoin(coursesTable, eq(studentsTable.courseId, coursesTable.id))
-      .where(payConditions.length ? and(...payConditions) : undefined),
-    db.select().from(expensesTable).where(expConditions.length ? and(...expConditions) : undefined),
+      .where(payConditions.length ? and(...payConditions) : undefined)
+      .orderBy(asc(paymentsTable.date), asc(paymentsTable.id)),
+    db
+      .select()
+      .from(expensesTable)
+      .where(expConditions.length ? and(...expConditions) : undefined)
+      .orderBy(asc(expensesTable.date), asc(expensesTable.id)),
+    db
+      .select({
+        organizationName: settingsTable.organizationName,
+        taxId: settingsTable.taxId,
+        address: settingsTable.address,
+      })
+      .from(settingsTable)
+      .limit(1),
   ]);
 
-  const wb = XLSX.utils.book_new();
+  const activePayments = payments.filter(p => p.status !== "cancelled");
+  const cancelledPayments = payments.filter(p => p.status === "cancelled");
+  const activeExpenses = expenses.filter(e => e.status !== "cancelled");
 
-  const payRows = payments.map(p => ({
+  const totalPayments = activePayments.reduce((s, p) => s + parseFloat(p.amount as string), 0);
+  const totalExpenses = activeExpenses.reduce((s, e) => s + parseFloat(e.amount as string), 0);
+
+  const payByType: Record<string, number> = {};
+  for (const p of activePayments) {
+    const label = formatPaymentTypeUz(p.paymentType);
+    payByType[label] = (payByType[label] || 0) + parseFloat(p.amount as string);
+  }
+  const expByType: Record<string, number> = {};
+  for (const e of activeExpenses) {
+    const label = formatPaymentTypeUz(e.paymentType);
+    expByType[label] = (expByType[label] || 0) + parseFloat(e.amount as string);
+  }
+
+  const summaryRows = [
+    { "Ko'rsatkich": "Tashkilot", "Qiymat": org?.organizationName || "" },
+    { "Ko'rsatkich": "STIR (INN)", "Qiymat": org?.taxId || "Kiritilmagan" },
+    { "Ko'rsatkich": "Manzil", "Qiymat": org?.address || "" },
+    { "Ko'rsatkich": "Hisobot davri", "Qiymat": `${startDate || "Boshidan"} — ${endDate || "Bugungacha"}` },
+    { "Ko'rsatkich": "Jami faol tushum (so'm)", "Qiymat": totalPayments },
+    ...Object.entries(payByType).map(([k, v]) => ({ "Ko'rsatkich": `  Tushum (${k})`, "Qiymat": v })),
+    { "Ko'rsatkich": "Bekor qilingan to'lovlar soni", "Qiymat": cancelledPayments.length },
+    { "Ko'rsatkich": "Jami faol xarajat (so'm)", "Qiymat": totalExpenses },
+    ...Object.entries(expByType).map(([k, v]) => ({ "Ko'rsatkich": `  Xarajat (${k})`, "Qiymat": v })),
+    { "Ko'rsatkich": "Sof qoldiq (so'm)", "Qiymat": totalPayments - totalExpenses },
+  ];
+
+  const payRows: Array<Record<string, string | number>> = payments.map(p => ({
+    "Kvitansiya №": p.receiptNumber || `#${p.id}`,
+    "Fiskal chek №": p.fiscalReceiptNumber || "",
     "Sana": p.date,
     "O'quvchi": p.studentName || "",
     "Kurs": p.courseName || "",
     "Summa (so'm)": parseFloat(p.amount as string),
-    "To'lov turi": p.paymentType === "cash" ? "Naqd" : p.paymentType === "card" ? "Karta" : "Bank",
+    "To'lov turi": formatPaymentTypeUz(p.paymentType),
+    "Holati": p.status === "cancelled" ? "Bekor qilingan" : "Faol",
+    "Kassir": p.createdBy || "",
+    "Izoh": p.status === "cancelled" ? `${p.cancelReason || "Bekor qilindi"} (${p.cancelledBy || ""})` : p.note || "",
   }));
-  const expRows = expenses.map(e => ({
-    "Sana": e.date,
-    "Nomi": e.name,
-    "Summa (so'm)": parseFloat(e.amount as string),
-    "Izoh": e.note || "",
-  }));
+  payRows.push({
+    "Kvitansiya №": "JAMI (Faol)",
+    "Fiskal chek №": "",
+    "Sana": "",
+    "O'quvchi": `${activePayments.length} ta to'lov`,
+    "Kurs": "",
+    "Summa (so'm)": totalPayments,
+    "To'lov turi": "",
+    "Holati": "",
+    "Kassir": "",
+    "Izoh": "",
+  });
 
+  const expRows: Array<Record<string, string | number>> = expenses.map(e => ({
+    "Sana": e.date,
+    "Kategoriya": e.category || "Boshqa",
+    "Nomi": e.name,
+    "To'lov turi": formatPaymentTypeUz(e.paymentType),
+    "Summa (so'm)": parseFloat(e.amount as string),
+    "Holati": e.status === "cancelled" ? "Bekor qilingan" : "Faol",
+    "Kiritgan": e.createdBy || "",
+    "Izoh": e.status === "cancelled" ? `${e.cancelReason || "Bekor qilindi"} (${e.cancelledBy || ""})` : e.note || "",
+  }));
+  expRows.push({
+    "Sana": "JAMI (Faol)",
+    "Kategoriya": "",
+    "Nomi": `${activeExpenses.length} ta xarajat`,
+    "To'lov turi": "",
+    "Summa (so'm)": totalExpenses,
+    "Holati": "",
+    "Kiritgan": "",
+    "Izoh": "",
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "Xulosa");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(payRows), "To'lovlar");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expRows), "Xarajatlar");
 

@@ -11,9 +11,15 @@ export const paymentsTable = pgTable("payments", {
   paymentType: varchar("payment_type", { length: 50 }).notNull().default("cash"),
   date: date("date").notNull(),
   note: text("note"),
-  receiptNumber: varchar("receipt_number", { length: 100 }),
+  receiptNumber: varchar("receipt_number", { length: 100 }).unique(),
+  fiscalReceiptNumber: varchar("fiscal_receipt_number", { length: 100 }),
   periodStart: date("period_start"),
   periodEnd: date("period_end"),
+  status: varchar("status", { length: 20 }).notNull().default("active"),
+  createdBy: varchar("created_by", { length: 100 }),
+  cancelledAt: timestamp("cancelled_at"),
+  cancelledBy: varchar("cancelled_by", { length: 100 }),
+  cancelReason: text("cancel_reason"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

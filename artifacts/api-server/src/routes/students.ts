@@ -235,6 +235,7 @@ router.get("/:id/payment-info", requirePermission("oquvchilar", "canView"), asyn
       .where(
         and(
           eq(paymentsTable.studentId, id),
+          eq(paymentsTable.status, "active"),
           sql`${paymentsTable.date} >= ${period.periodStart}`,
           sql`${paymentsTable.date} < ${period.periodEnd}`,
         ),
@@ -332,7 +333,7 @@ router.get("/:id/monthly-history", requirePermission("oquvchilar", "canView"), a
         paidAmount: sql<string>`coalesce(sum(${paymentsTable.amount}), 0)`,
       })
       .from(paymentsTable)
-      .where(eq(paymentsTable.studentId, id))
+      .where(and(eq(paymentsTable.studentId, id), eq(paymentsTable.status, "active")))
       .groupBy(sql`date_trunc('month', ${paymentsTable.date}::date)`)
       .orderBy(sql`date_trunc('month', ${paymentsTable.date}::date)`),
   ]);

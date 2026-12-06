@@ -6,6 +6,8 @@ import {
   computePeriodChainStep,
   computeStudentBalance,
   determineCertificateEligibility,
+  formatPaymentTypeUz,
+  isPeriodLocked,
   isWeekday,
   normalizeDateInput,
   toDateStr,
@@ -100,5 +102,24 @@ describe("certificate eligibility", () => {
   it("awards certificate for 2+ months and 40+ days, null below threshold", () => {
     assert.equal(determineCertificateEligibility("2005-01-01", "2026-03-01", 40, now).certificateType, "certificate");
     assert.equal(determineCertificateEligibility("2005-01-01", "2026-03-01", 39, now).certificateType, null);
+  });
+});
+
+describe("accounting lock and payment labels", () => {
+  const now = new Date(2026, 4, 31); // 2026-05-31
+
+  it("locks records older than lockDays and allows recent ones", () => {
+    assert.equal(isPeriodLocked("2026-05-15", 30, now), false);
+    assert.equal(isPeriodLocked("2026-05-01", 30, now), false);
+    assert.equal(isPeriodLocked("2026-04-30", 30, now), true);
+    assert.equal(isPeriodLocked("2025-01-01", 0, now), false);
+  });
+
+  it("maps Click and Payme accurately instead of Bank", () => {
+    assert.equal(formatPaymentTypeUz("cash"), "Naqd");
+    assert.equal(formatPaymentTypeUz("card"), "Karta");
+    assert.equal(formatPaymentTypeUz("click"), "Click");
+    assert.equal(formatPaymentTypeUz("payme"), "Payme");
+    assert.equal(formatPaymentTypeUz("bank"), "Bank o'tkazma");
   });
 });

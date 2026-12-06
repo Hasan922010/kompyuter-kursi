@@ -15,7 +15,7 @@ export async function fetchStudentBalances(studentIds: number[]) {
         totalPaid: sql<string>`COALESCE(SUM(${paymentsTable.amount}), 0)::text`,
       })
       .from(paymentsTable)
-      .where(inArray(paymentsTable.studentId, studentIds))
+      .where(and(inArray(paymentsTable.studentId, studentIds), eq(paymentsTable.status, "active")))
       .groupBy(paymentsTable.studentId),
     db
       .select({

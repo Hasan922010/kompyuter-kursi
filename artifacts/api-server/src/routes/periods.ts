@@ -86,7 +86,7 @@ export async function syncPeriods(studentId: number): Promise<void> {
     db
       .select({ date: paymentsTable.date, amount: paymentsTable.amount })
       .from(paymentsTable)
-      .where(eq(paymentsTable.studentId, studentId)),
+      .where(and(eq(paymentsTable.studentId, studentId), eq(paymentsTable.status, "active"))),
   ]);
 
   const expectedByStart = new Map(expectedPeriods.map(ep => [ep.startDate, ep]));

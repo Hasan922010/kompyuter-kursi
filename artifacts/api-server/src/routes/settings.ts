@@ -38,6 +38,9 @@ function settingsToResponse(s: typeof settingsTable.$inferSelect) {
     diplomaPrefix: s.diplomaPrefix ?? "DIP",
     diplomaCounter: s.diplomaCounter ?? 1,
     certNumberLength: s.certNumberLength ?? 4,
+    taxId: s.taxId ?? undefined,
+    address: s.address ?? undefined,
+    accountingLockDays: s.accountingLockDays ?? 30,
   };
 }
 
@@ -77,6 +80,12 @@ router.put("/", requireAdmin, async (req, res) => {
       diplomaPrefix: parsed.data.diplomaPrefix ?? existing.diplomaPrefix,
       diplomaCounter: parsed.data.diplomaCounter ?? existing.diplomaCounter,
       certNumberLength: parsed.data.certNumberLength ?? existing.certNumberLength,
+      taxId: typeof req.body.taxId === "string" ? req.body.taxId.trim() || null : existing.taxId,
+      address: typeof req.body.address === "string" ? req.body.address.trim() || null : existing.address,
+      accountingLockDays:
+        typeof req.body.accountingLockDays === "number" && req.body.accountingLockDays >= 0
+          ? Math.floor(req.body.accountingLockDays)
+          : existing.accountingLockDays,
     })
     .where(eq(settingsTable.id, existing.id))
     .returning();
