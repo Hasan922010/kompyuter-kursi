@@ -70,7 +70,7 @@ router.post("/", requireAdmin, async (req, res) => {
 });
 
 router.get("/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [group] = await db
     .select({
@@ -94,7 +94,7 @@ router.get("/:id", async (req, res) => {
 });
 
 router.put("/:id", requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const { name, teacherId, courseId, shift, scheduleDays, status } = req.body;
   if (!name || !teacherId || !courseId || !shift) {
@@ -109,7 +109,7 @@ router.put("/:id", requireAdmin, async (req, res) => {
 });
 
 router.delete("/:id", requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   await db.delete(groupsTable).where(eq(groupsTable.id, id));
   return res.json({ success: true });

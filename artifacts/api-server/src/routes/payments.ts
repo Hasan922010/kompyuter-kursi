@@ -153,7 +153,7 @@ router.post("/", requirePermission("tolovlar", "canCreate"), async (req, res) =>
 });
 
 router.get("/:id", requirePermission("tolovlar", "canView"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [payment] = await db
     .select({
@@ -186,7 +186,7 @@ router.get("/:id", requirePermission("tolovlar", "canView"), async (req, res) =>
 });
 
 router.delete("/:id", requirePermission("tolovlar", "canDelete"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
   const deleted = await db.transaction(async tx => {

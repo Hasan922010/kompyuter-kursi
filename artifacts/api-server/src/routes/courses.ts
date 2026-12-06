@@ -68,7 +68,7 @@ router.post("/", requirePermission("kurslar", "canCreate"), async (req, res) => 
 });
 
 router.get("/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [course] = await db
     .select({
@@ -90,7 +90,7 @@ router.get("/:id", async (req, res) => {
 });
 
 router.put("/:id", requirePermission("kurslar", "canUpdate"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const parsed = CreateCourseBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
@@ -105,7 +105,7 @@ router.put("/:id", requirePermission("kurslar", "canUpdate"), async (req, res) =
 });
 
 router.delete("/:id", requirePermission("kurslar", "canDelete"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
   const [stuCount] = await db.select({ count: sql<number>`count(*)::int` }).from(studentsTable).where(eq(studentsTable.courseId, id));

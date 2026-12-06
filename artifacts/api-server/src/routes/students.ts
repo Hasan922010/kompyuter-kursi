@@ -196,7 +196,7 @@ router.post("/", requirePermission("oquvchilar", "canCreate"), async (req, res) 
 
 // /:id/payment-info must come before /:id
 router.get("/:id/payment-info", requirePermission("oquvchilar", "canView"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
   const [row] = await db
@@ -276,7 +276,7 @@ router.get("/:id/payment-info", requirePermission("oquvchilar", "canView"), asyn
 });
 
 router.get("/:id/monthly-history", requirePermission("oquvchilar", "canView"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
   const [student] = await db
@@ -370,7 +370,7 @@ router.get("/:id/monthly-history", requirePermission("oquvchilar", "canView"), a
 });
 
 router.get("/:id", requirePermission("oquvchilar", "canView"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [student] = await db
     .select({
@@ -428,7 +428,7 @@ router.get("/:id", requirePermission("oquvchilar", "canView"), async (req, res) 
 });
 
 router.put("/:id", requirePermission("oquvchilar", "canUpdate"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const parsed = CreateStudentBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
@@ -519,7 +519,7 @@ router.put("/:id", requirePermission("oquvchilar", "canUpdate"), async (req, res
 });
 
 router.get("/:id/history", requirePermission("oquvchilar", "canView"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const history = await db
     .select()
@@ -530,7 +530,7 @@ router.get("/:id/history", requirePermission("oquvchilar", "canView"), async (re
 });
 
 router.delete("/:id", requirePermission("oquvchilar", "canDelete"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
   const payCount = await db.transaction(async tx => {

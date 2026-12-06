@@ -143,7 +143,7 @@ router.post("/", requirePermission("sertifikatlar", "canCreate"), async (req, re
 });
 
 router.delete("/:id", requirePermission("sertifikatlar", "canDelete"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   await db.delete(certificatesTable).where(eq(certificatesTable.id, id));
   return res.json({ success: true });

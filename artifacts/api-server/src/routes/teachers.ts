@@ -71,7 +71,7 @@ router.post("/", requirePermission("oqituvchilar", "canCreate"), async (req, res
 });
 
 router.get("/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [teacher] = await db.select().from(teachersTable).where(eq(teachersTable.id, id));
   if (!teacher) return res.status(404).json({ error: "O'qituvchi topilmadi" });
@@ -80,7 +80,7 @@ router.get("/:id", async (req, res) => {
 });
 
 router.put("/:id", requirePermission("oqituvchilar", "canUpdate"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const { loginUsername, loginPassword, confirmPassword, userStatus, ...rest } = req.body;
   const parsed = CreateTeacherBody.safeParse(rest);
@@ -109,7 +109,7 @@ router.put("/:id", requirePermission("oqituvchilar", "canUpdate"), async (req, r
 });
 
 router.delete("/:id", requirePermission("oqituvchilar", "canDelete"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
   const [countResult] = await db

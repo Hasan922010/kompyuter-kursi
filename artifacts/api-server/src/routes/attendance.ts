@@ -467,7 +467,7 @@ router.get(
     ["oquvchilar", "canView"],
   ]),
   async (req, res) => {
-    const studentId = parseInt(req.params.id);
+    const studentId = parseInt(String(req.params.id));
     if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
     const limit = req.query.limit ? parseInt(req.query.limit as string) : 200;
 

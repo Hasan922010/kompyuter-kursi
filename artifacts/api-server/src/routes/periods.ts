@@ -182,7 +182,7 @@ export async function findActivePeriod(studentId: number): Promise<number | null
 }
 
 router.get("/student/:studentId", requirePermission("oquvchilar", "canView"), async (req, res) => {
-  const studentId = parseInt(req.params.studentId);
+  const studentId = parseInt(String(req.params.studentId));
   if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
   await syncPeriods(studentId);
@@ -215,7 +215,7 @@ router.post(
     ["tolovlar", "canCreate"],
   ]),
   async (req, res) => {
-    const studentId = parseInt(req.params.studentId);
+    const studentId = parseInt(String(req.params.studentId));
     if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
     await syncPeriods(studentId);
     return res.json({ success: true });

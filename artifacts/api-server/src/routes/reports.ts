@@ -121,12 +121,15 @@ router.get("/financial", requirePermission("hisobotlar", "canView"), async (req,
     fetchActiveDebtors(),
   ]);
 
-  const totalPayments = payments.reduce((sum, p) => sum + parseFloat(p.amount as string), 0);
+  const totalPayments = (payments as Array<{ amount: string; paymentType: string }>).reduce(
+    (sum, p) => sum + parseFloat(p.amount),
+    0,
+  );
   const totalExpenses = expenses.reduce((sum, e) => sum + parseFloat(e.amount as string), 0);
 
   const paymentsByType: Record<string, number> = {};
-  for (const p of payments) {
-    paymentsByType[p.paymentType] = (paymentsByType[p.paymentType] || 0) + parseFloat(p.amount as string);
+  for (const p of payments as Array<{ amount: string; paymentType: string }>) {
+    paymentsByType[p.paymentType] = (paymentsByType[p.paymentType] || 0) + parseFloat(p.amount);
   }
 
   return res.json({

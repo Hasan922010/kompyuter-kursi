@@ -44,7 +44,7 @@ router.post("/", requirePermission("xarajatlar", "canCreate"), async (req, res) 
 });
 
 router.put("/:id", requirePermission("xarajatlar", "canUpdate"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const parsed = CreateExpenseBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
@@ -59,7 +59,7 @@ router.put("/:id", requirePermission("xarajatlar", "canUpdate"), async (req, res
 });
 
 router.delete("/:id", requirePermission("xarajatlar", "canDelete"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   await db.delete(expensesTable).where(eq(expensesTable.id, id));
   return res.status(204).send();
