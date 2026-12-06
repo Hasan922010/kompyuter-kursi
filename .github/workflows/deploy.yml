@@ -3,6 +3,8 @@ name: Deploy to Server
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
   workflow_dispatch:
 
 concurrency:
@@ -12,15 +14,32 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run unit tests
+        run: node --test artifacts/api-server/src/lib/billing-math.test.ts
+
       - name: Setup SSH
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT || 22 }}
         run: |
+          test -n "$SERVER_HOST" || { echo "SERVER_HOST secret is missing" >&2; exit 1; }
+          test -n "$SERVER_USER" || { echo "SERVER_USER secret is missing" >&2; exit 1; }
+          test -n "$SERVER_SSH_KEY" || { echo "SERVER_SSH_KEY secret is missing" >&2; exit 1; }
           mkdir -p ~/.ssh
-          printf '%s\n' "${{ secrets.SERVER_SSH_KEY }}" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SERVER_SSH_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p "${{ secrets.SERVER_PORT || 22 }}" -H "${{ secrets.SERVER_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "$SERVER_PORT" -H "$SERVER_HOST" > ~/.ssh/known_hosts
+          test -s ~/.ssh/known_hosts || { echo "Failed to fetch SSH host key" >&2; exit 1; }
 
       - name: Sync code to server
         run: |
@@ -43,10 +62,12 @@ jobs:
             set -e
             cd /opt/kompyuter-kursi
             docker compose up -d --build app
-            docker compose exec -T app pnpm run test
+            PORT=$(grep -E '^PORT=' .env | cut -d= -f2 | tr -d '\r')
+            PORT=${PORT:-8080}
             for i in 1 2 3 4 5; do
-              curl -fsS http://127.0.0.1:8081/api/healthz && exit 0
+              curl -fsS "http://127.0.0.1:${PORT}/api/healthz" && break
+              if [ "$i" -eq 5 ]; then exit 1; fi
               sleep 2
             done
-            exit 1
+            docker image prune -f --filter "until=168h"
           EOF
