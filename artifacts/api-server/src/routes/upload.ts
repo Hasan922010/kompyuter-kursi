@@ -5,7 +5,9 @@ import fs from "fs";
 
 const router = Router();
 
-const UPLOADS_DIR = path.join(process.cwd(), "uploads");
+export const UPLOADS_DIR = path.resolve(
+  process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads"),
+);
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
@@ -35,9 +37,7 @@ router.post("/", upload.single("file"), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: "Fayl yuklanmadi" });
   }
-  const basePath = process.env.BASE_PATH || "/api";
-  const url = `${basePath}/uploads/${req.file.filename}`;
-  return res.json({ url });
+  return res.json({ url: `/api/uploads/${req.file.filename}` });
 });
 
 export default router;

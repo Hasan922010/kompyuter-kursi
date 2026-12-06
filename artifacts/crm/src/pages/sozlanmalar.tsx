@@ -11,7 +11,6 @@ import {
   getGetUsersQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useUpload } from "@workspace/object-storage-web";
 import {
   Save, Settings2, ShieldCheck, Palette, UserPlus, Pencil, Trash2,
   Search, Users, ToggleLeft, ToggleRight, Eye, EyeOff, ImageIcon, Upload, X, Send, Award,
@@ -122,34 +121,8 @@ export default function Sozlanmalar() {
 
   const [logoUrl, setLogoUrl] = useState<string>("");
   const [bannerUrl, setBannerUrl] = useState<string>("");
+  const [isUploadingStorage, setIsUploadingStorage] = useState(false);
   const uploadTypeRef = useRef<"logo" | "banner">("logo");
-
-  const { uploadFile: uploadFileToStorage, isUploading: isUploadingStorage } = useUpload({
-    onSuccess: (response) => {
-      const serveUrl = `/api/storage${response.objectPath}`;
-      const type = uploadTypeRef.current;
-      if (type === "logo") {
-        setLogoUrl(serveUrl);
-        updateSettings.mutate({ data: { logoUrl: serveUrl } }, {
-          onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
-            toast({ title: "Logo saqlandi" });
-          },
-        });
-      } else {
-        setBannerUrl(serveUrl);
-        updateSettings.mutate({ data: { bannerUrl: serveUrl } }, {
-          onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
-            toast({ title: "Banner saqlandi" });
-          },
-        });
-      }
-    },
-    onError: () => {
-      toast({ title: "Fayl yuklashda xatolik", variant: "destructive" });
-    },
-  });
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
@@ -210,7 +183,35 @@ export default function Sozlanmalar() {
 
   const handleUpload = async (file: File, type: "logo" | "banner") => {
     uploadTypeRef.current = type;
-    await uploadFileToStorage(file);
+    setIsUploadingStorage(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: formData, credentials: "include" });
+      if (!res.ok) throw new Error("Upload failed");
+      const { url: serveUrl } = await res.json();
+      if (type === "logo") {
+        setLogoUrl(serveUrl);
+        updateSettings.mutate({ data: { logoUrl: serveUrl } }, {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
+            toast({ title: "Logo saqlandi" });
+          },
+        });
+      } else {
+        setBannerUrl(serveUrl);
+        updateSettings.mutate({ data: { bannerUrl: serveUrl } }, {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
+            toast({ title: "Banner saqlandi" });
+          },
+        });
+      }
+    } catch {
+      toast({ title: "Fayl yuklashda xatolik", variant: "destructive" });
+    } finally {
+      setIsUploadingStorage(false);
+    }
   };
 
   const handleRemoveImage = (type: "logo" | "banner") => {

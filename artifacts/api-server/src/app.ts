@@ -3,10 +3,16 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import session from "express-session";
 import path from "path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import router from "./routes";
+import { UPLOADS_DIR } from "./routes/upload";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
+const isProd = process.env.NODE_ENV === "production";
+
+app.set("trust proxy", 1);
 
 app.use(
   pinoHttp({
@@ -27,20 +33,31 @@ app.use(
     },
   }),
 );
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({ origin: process.env.CORS_ORIGIN || true, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+const sessionSecret = process.env.SESSION_SECRET;
+if (isProd && !sessionSecret) {
+  throw new Error("SESSION_SECRET environment variable is required in production.");
+}
+
+// shortcut: MemoryStore resets sessions on restart, switch to connect-pg-simple if multi-instance
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "crm-secret-key",
+    secret: sessionSecret || "crm-secret-key",
     resave: false,
     saveUninitialized: false,
-    cookie: { secure: false, maxAge: 86400000 },
+    cookie: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isProd ? "auto" : false,
+      maxAge: 86400000,
+    },
   }),
 );
 
-app.use("/api/uploads", express.static(path.join(process.cwd(), "uploads")));
+app.use("/api/uploads", express.static(UPLOADS_DIR));
 
 app.use("/api", (req, res, next) => {
   if (req.method === "GET") return next();
@@ -51,5 +68,16 @@ app.use("/api", (req, res, next) => {
 });
 
 app.use("/api", router);
+
+const staticDir =
+  process.env.STATIC_DIR ||
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../crm/dist/public");
+if (fs.existsSync(staticDir)) {
+  app.use(express.static(staticDir));
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+    res.sendFile(path.join(staticDir, "index.html"));
+  });
+}
 
 export default app;

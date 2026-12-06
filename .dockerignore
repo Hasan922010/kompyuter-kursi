@@ -1,0 +1,10 @@
+.git
+.env
+.env.local
+backups
+node_modules
+**/node_modules
+**/dist
+.cache
+.local
+attached_assets

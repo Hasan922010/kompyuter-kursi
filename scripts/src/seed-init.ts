@@ -1,6 +1,10 @@
 import pg from "pg";
 import bcrypt from "bcryptjs";
 
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL must be set.");
+}
+
 const { Pool } = pg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -29,7 +33,7 @@ async function main() {
         console.log("Admin password already hashed");
       }
     } else {
-      const hashed = await bcrypt.hash("admin123", 10);
+      const hashed = await bcrypt.hash(process.env.ADMIN_PASSWORD || "admin123", 10);
       await client.query(
         "INSERT INTO users (username, password, full_name, role, status) VALUES ($1, $2, $3, $4, $5)",
         ["admin", hashed, "Administrator", "admin", "active"]
