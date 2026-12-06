@@ -2,22 +2,12 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { studentPeriodsTable, studentsTable, coursesTable, attendanceTable, paymentsTable } from "@workspace/db";
 import { eq, and, sql, asc } from "drizzle-orm";
+import { addMonthsSafe, computePeriodChainStep, toDateStr } from "../lib/billing";
+import { requireAnyPermission, requirePermission } from "../middlewares/auth";
 
 const router = Router();
 
 const HOURS_PER_SESSION = 2; // Har bir kelgan kun = 2 soat
-
-function toDateStr(d: Date): string {
-  return d.toISOString().split("T")[0];
-}
-
-function addMonthsSafe(baseDate: Date, months: number): Date {
-  const originalDay = baseDate.getDate();
-  const result = new Date(baseDate.getFullYear(), baseDate.getMonth() + months, 1);
-  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
-  result.setDate(Math.min(originalDay, lastDay));
-  return result;
-}
 
 async function getMonthlyFeeForStudent(studentId: number): Promise<number> {
   const [row] = await db
@@ -27,17 +17,10 @@ async function getMonthlyFeeForStudent(studentId: number): Promise<number> {
     .where(eq(studentsTable.id, studentId));
   if (!row) return 0;
   const custom = row.customMonthlyFee ? parseFloat(row.customMonthlyFee as string) : null;
-  const course = parseFloat(row.courseMonthlyFee as string || "0") || 0;
+  const course = parseFloat((row.courseMonthlyFee as string) || "0") || 0;
   return custom ?? course;
 }
 
-/**
- * Kredit-qarz zanjiri logikasi:
- * required = base + prev_debt - prev_credit  (min 0)
- * debt = max(0, required - paid)
- * credit = max(0, paid - required)
- * Keyingi oy: previous_debt = debt, previous_credit = credit
- */
 export async function syncPeriods(studentId: number): Promise<void> {
   const [student] = await db
     .select({ id: studentsTable.id, startDate: studentsTable.startDate, status: studentsTable.status })
@@ -50,8 +33,6 @@ export async function syncPeriods(studentId: number): Promise<void> {
   today.setHours(0, 0, 0, 0);
   const start = new Date(student.startDate + "T00:00:00");
 
-  // Kutilayotgan davrlar ro'yxatini hisoblash
-  // MUHIM: joriy oy + KEYINGI OY ham yaratiladi, kredit darhol ko'rinsin
   const expectedPeriods: Array<{ startDate: string; endDate: string; isActive: boolean; isFuture: boolean }> = [];
   const todayStr = toDateStr(today);
   let n = 0;
@@ -59,29 +40,25 @@ export async function syncPeriods(studentId: number): Promise<void> {
     const pStart = addMonthsSafe(start, n);
     const pEnd = addMonthsSafe(start, n + 1);
     const isActive = today >= pStart && today < pEnd;
-    const isPast = today >= pEnd;
     const isFuture = toDateStr(pStart) > todayStr;
     expectedPeriods.push({ startDate: toDateStr(pStart), endDate: toDateStr(pEnd), isActive, isFuture });
-    // Keyingi oyni ham qo'shib to'xtaymiz: joriy oy yoki uning keyingisindan keyin to'xtash
-    if (isFuture) break; // Faqat bitta kelgusi oy
+    if (isFuture) break;
     n++;
     if (n > 120) break;
   }
 
-  // Mavjud davrlar
   const existing = await db
     .select()
     .from(studentPeriodsTable)
     .where(eq(studentPeriodsTable.studentId, studentId));
   const existingByStart = new Map(existing.map(p => [p.startDate, p]));
 
-  // Yangi davrlarni yaratish (faqat mavjud bo'lmaganlarni)
+  const toInsert = [];
   for (const ep of expectedPeriods) {
-    // To'xtatilgan o'quvchi uchun aktiv yoki kelgusi davr yaratmasin
     if (student.status === "stopped" && (ep.isActive || ep.isFuture)) continue;
     if (!existingByStart.has(ep.startDate)) {
       const initStatus = ep.isActive ? "Aktiv" : ep.isFuture ? "Kutilmoqda" : "Yakunlangan";
-      await db.insert(studentPeriodsTable).values({
+      toInsert.push({
         studentId,
         startDate: ep.startDate,
         endDate: ep.endDate,
@@ -91,87 +68,67 @@ export async function syncPeriods(studentId: number): Promise<void> {
       });
     }
   }
+  if (toInsert.length > 0) {
+    await db.insert(studentPeriodsTable).values(toInsert);
+  }
 
-  // Barcha davrlarni tartib bo'yicha olib, zanjir hisoblash
-  const allPeriods = await db
-    .select()
-    .from(studentPeriodsTable)
-    .where(eq(studentPeriodsTable.studentId, studentId))
-    .orderBy(asc(studentPeriodsTable.startDate));
+  // Fetch all periods, attendance, and payments for this student once (eliminates N+1)
+  const [allPeriods, allAttendance, allPayments] = await Promise.all([
+    db
+      .select()
+      .from(studentPeriodsTable)
+      .where(eq(studentPeriodsTable.studentId, studentId))
+      .orderBy(asc(studentPeriodsTable.startDate)),
+    db
+      .select({ date: attendanceTable.date, status: attendanceTable.status })
+      .from(attendanceTable)
+      .where(eq(attendanceTable.studentId, studentId)),
+    db
+      .select({ date: paymentsTable.date, amount: paymentsTable.amount })
+      .from(paymentsTable)
+      .where(eq(paymentsTable.studentId, studentId)),
+  ]);
 
-  // Har bir davr uchun davomad va to'lovni hisoblash
+  const expectedByStart = new Map(expectedPeriods.map(ep => [ep.startDate, ep]));
   let prevDebt = 0;
   let prevCredit = 0;
 
-  for (let i = 0; i < allPeriods.length; i++) {
-    const period = allPeriods[i];
+  for (const period of allPeriods) {
+    let presentCount = 0;
+    let excusedCount = 0;
+    let absentCount = 0;
+    for (const a of allAttendance) {
+      if (a.date >= period.startDate && a.date < period.endDate) {
+        if (a.status === "present") presentCount++;
+        else if (a.status === "excused") excusedCount++;
+        else if (a.status === "absent") absentCount++;
+      }
+    }
 
-    // Davomad hisoblash (parallel so'rovlar)
-    const [presentRes, excusedRes, absentRes, paidRes] = await Promise.all([
-      db.select({ count: sql<number>`count(*)::int` })
-        .from(attendanceTable)
-        .where(and(
-          eq(attendanceTable.studentId, studentId),
-          eq(attendanceTable.status, "present"),
-          sql`${attendanceTable.date} >= ${period.startDate}`,
-          sql`${attendanceTable.date} < ${period.endDate}`,
-        )),
-      db.select({ count: sql<number>`count(*)::int` })
-        .from(attendanceTable)
-        .where(and(
-          eq(attendanceTable.studentId, studentId),
-          eq(attendanceTable.status, "excused"),
-          sql`${attendanceTable.date} >= ${period.startDate}`,
-          sql`${attendanceTable.date} < ${period.endDate}`,
-        )),
-      db.select({ count: sql<number>`count(*)::int` })
-        .from(attendanceTable)
-        .where(and(
-          eq(attendanceTable.studentId, studentId),
-          eq(attendanceTable.status, "absent"),
-          sql`${attendanceTable.date} >= ${period.startDate}`,
-          sql`${attendanceTable.date} < ${period.endDate}`,
-        )),
-      db.select({ total: sql<string>`coalesce(sum(amount), '0')` })
-        .from(paymentsTable)
-        .where(and(
-          eq(paymentsTable.studentId, studentId),
-          sql`${paymentsTable.date} >= ${period.startDate}`,
-          sql`${paymentsTable.date} < ${period.endDate}`,
-        )),
-    ]);
+    let paidAmount = 0;
+    for (const p of allPayments) {
+      if (p.date >= period.startDate && p.date < period.endDate) {
+        paidAmount += parseFloat(p.amount as string) || 0;
+      }
+    }
 
-    const presentCount = presentRes[0]?.count || 0;
-    const excusedCount = excusedRes[0]?.count || 0;
-    const absentCount = absentRes[0]?.count || 0;
-    const totalSessions = presentCount; // faqat kelgan kunlar hisoblanadi
+    const totalSessions = presentCount;
     const totalHours = totalSessions * HOURS_PER_SESSION;
-    const paidAmount = parseFloat(paidRes[0]?.total || "0");
 
-    // Kredit-qarz formulasi
-    // surplusCredit: oldingi oyning ortiqcha krediti shu oylik to'lovni ham qoplaganda qolgan ortiqcha
-    // Misol: prevCredit=700k, baseFee=500k → required=0, surplusCredit=200k (keyingi oyga o'tadi)
-    const required = Math.max(0, baseFee + prevDebt - prevCredit);
-    const surplusCredit = Math.max(0, prevCredit - prevDebt - baseFee);
-    const debt = Math.max(0, required - paidAmount);
-    const credit = Math.max(0, paidAmount - required) + surplusCredit;
-
-    // Davr holati (paymentStatus dan oldin hisoblanadi)
-    const epMatch = expectedPeriods.find(ep => ep.startDate === period.startDate);
+    const epMatch = expectedByStart.get(period.startDate);
     let newStatus: string;
     if (epMatch?.isActive && student.status !== "stopped") newStatus = "Aktiv";
     else if (epMatch?.isFuture && student.status !== "stopped") newStatus = "Kutilmoqda";
     else if (epMatch?.isFuture && student.status === "stopped") newStatus = "Bekor qilindi";
     else newStatus = "Yakunlangan";
 
-    // To'lov holati
-    let paymentStatus: string;
-    if (credit > 0) paymentStatus = "Ortiqcha to'langan";          // ortiqcha to'lagan (o'zi to'lagani yoki kredit)
-    else if (debt === 0 && required > 0 && paidAmount >= required) paymentStatus = "To'langan"; // aniq to'lagan
-    else if (debt === 0 && required === 0) paymentStatus = "To'langan";                          // hech narsa kerak emas
-    else if (paidAmount > 0 && paidAmount < required) paymentStatus = "Qisman to'langan";
-    else if (newStatus === "Yakunlangan" && debt > 0) paymentStatus = "Qarzdor";
-    else paymentStatus = "To'lanmagan";
+    const { required, debt, credit, paymentStatus } = computePeriodChainStep({
+      baseFee,
+      prevDebt,
+      prevCredit,
+      paidAmount,
+      periodStatus: newStatus,
+    });
 
     await db
       .update(studentPeriodsTable)
@@ -194,13 +151,11 @@ export async function syncPeriods(studentId: number): Promise<void> {
       })
       .where(eq(studentPeriodsTable.id, period.id));
 
-    // Keyingi davrga qarz/kredit o'tkazish
     prevDebt = debt;
     prevCredit = credit;
   }
 }
 
-// Davr uchun period_id topish
 export async function findPeriodForDate(studentId: number, dateStr: string): Promise<number | null> {
   const [period] = await db
     .select({ id: studentPeriodsTable.id })
@@ -214,7 +169,6 @@ export async function findPeriodForDate(studentId: number, dateStr: string): Pro
   return period?.id ?? null;
 }
 
-// Aktiv davrni topish
 export async function findActivePeriod(studentId: number): Promise<number | null> {
   const [period] = await db
     .select({ id: studentPeriodsTable.id })
@@ -227,8 +181,7 @@ export async function findActivePeriod(studentId: number): Promise<number | null
   return period?.id ?? null;
 }
 
-// GET /api/periods/student/:studentId — o'quvchi davrlari ro'yxati
-router.get("/student/:studentId", async (req, res) => {
+router.get("/student/:studentId", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const studentId = parseInt(req.params.studentId);
   if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
 
@@ -255,12 +208,18 @@ router.get("/student/:studentId", async (req, res) => {
   });
 });
 
-// POST /api/periods/sync/:studentId — davrlarni sinxronlash
-router.post("/sync/:studentId", async (req, res) => {
-  const studentId = parseInt(req.params.studentId);
-  if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
-  await syncPeriods(studentId);
-  return res.json({ success: true });
-});
+router.post(
+  "/sync/:studentId",
+  requireAnyPermission([
+    ["oquvchilar", "canUpdate"],
+    ["tolovlar", "canCreate"],
+  ]),
+  async (req, res) => {
+    const studentId = parseInt(req.params.studentId);
+    if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
+    await syncPeriods(studentId);
+    return res.json({ success: true });
+  },
+);
 
 export default router;

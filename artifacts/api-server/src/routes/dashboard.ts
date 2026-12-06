@@ -1,28 +1,12 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { studentsTable, paymentsTable, expensesTable, coursesTable, attendanceTable } from "@workspace/db";
-import { eq, sql, inArray, and } from "drizzle-orm";
+import { studentsTable, paymentsTable, expensesTable, coursesTable } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
+import { computeStudentBalance, fetchStudentBalances } from "../lib/billing";
 
 const router = Router();
 
-async function calcBalances(studentIds: number[]) {
-  if (studentIds.length === 0) return { payMap: new Map<number, number>(), attMap: new Map<number, number>() };
-  const [payRows, attRows] = await Promise.all([
-    db.select({
-      studentId: paymentsTable.studentId,
-      total: sql<string>`COALESCE(SUM(${paymentsTable.amount}), 0)::text`,
-    }).from(paymentsTable).where(inArray(paymentsTable.studentId, studentIds)).groupBy(paymentsTable.studentId),
-    db.select({
-      studentId: attendanceTable.studentId,
-      days: sql<number>`COUNT(*)::int`,
-    }).from(attendanceTable).where(and(inArray(attendanceTable.studentId, studentIds), eq(attendanceTable.status, "present"))).groupBy(attendanceTable.studentId),
-  ]);
-  const payMap = new Map(payRows.map(r => [r.studentId, parseFloat(r.total) || 0]));
-  const attMap = new Map(attRows.map(r => [r.studentId, r.days || 0]));
-  return { payMap, attMap };
-}
-
-router.get("/stats", async (req, res) => {
+router.get("/stats", async (_req, res) => {
   const allStudents = await db
     .select({
       id: studentsTable.id,
@@ -36,20 +20,25 @@ router.get("/stats", async (req, res) => {
     .leftJoin(coursesTable, eq(studentsTable.courseId, coursesTable.id));
 
   const totalStudents = allStudents.length;
-  const activeStudents = allStudents.filter(s => s.status === "active").length;
+  const activeList = allStudents.filter(s => s.status === "active");
+  const activeStudents = activeList.length;
   const graduates = allStudents.filter(s => s.status === "graduated").length;
 
-  const activeIds = allStudents.filter(s => s.status === "active").map(s => s.id);
-  const { payMap, attMap } = await calcBalances(activeIds);
+  const { paymentMap, presentMap } = await fetchStudentBalances(activeList.map(s => s.id));
 
   let debtors = 0;
-  for (const s of allStudents.filter(s => s.status === "active")) {
-    const monthlyFee = s.customMonthlyFee ? parseFloat(s.customMonthlyFee as string) : parseFloat(s.courseMonthlyFee as string || "0");
-    const avgDays = (s.weeklyDays ?? 5) === 3 ? 12 : 20;
-    const dailyRate = monthlyFee / avgDays;
-    const openingBalance = parseFloat(s.openingBalance as string || "0");
-    const balance = openingBalance + (payMap.get(s.id) ?? 0) - (attMap.get(s.id) ?? 0) * dailyRate;
-    if (balance < 0) debtors++;
+  for (const s of activeList) {
+    const monthlyFee = s.customMonthlyFee
+      ? parseFloat(s.customMonthlyFee as string)
+      : parseFloat((s.courseMonthlyFee as string) || "0");
+    const { netDebt } = computeStudentBalance({
+      monthlyFee,
+      weeklyDays: s.weeklyDays,
+      openingBalance: parseFloat((s.openingBalance as string) || "0"),
+      totalPaid: paymentMap.get(s.id) ?? 0,
+      presentDays: presentMap.get(s.id) ?? 0,
+    });
+    if (netDebt > 0) debtors++;
   }
 
   const [payments, expenses] = await Promise.all([
@@ -60,10 +49,18 @@ router.get("/stats", async (req, res) => {
   const totalPayments = parseFloat(payments[0]?.total || "0");
   const totalExpenses = parseFloat(expenses[0]?.total || "0");
 
-  return res.json({ totalStudents, activeStudents, totalPayments, totalExpenses, netProfit: totalPayments - totalExpenses, graduates, debtors });
+  return res.json({
+    totalStudents,
+    activeStudents,
+    totalPayments,
+    totalExpenses,
+    netProfit: totalPayments - totalExpenses,
+    graduates,
+    debtors,
+  });
 });
 
-router.get("/upcoming-payments", async (req, res) => {
+router.get("/upcoming-payments", async (_req, res) => {
   const students = await db
     .select({
       id: studentsTable.id,
@@ -79,17 +76,27 @@ router.get("/upcoming-payments", async (req, res) => {
     .leftJoin(coursesTable, eq(studentsTable.courseId, coursesTable.id))
     .where(eq(studentsTable.status, "active"));
 
-  const ids = students.map(s => s.id);
-  const { payMap, attMap } = await calcBalances(ids);
+  const { paymentMap, presentMap } = await fetchStudentBalances(students.map(s => s.id));
 
   const upcoming = students
     .map(s => {
-      const monthlyFee = s.customMonthlyFee ? parseFloat(s.customMonthlyFee as string) : parseFloat(s.courseMonthlyFee as string || "0");
-      const avgDays = (s.weeklyDays ?? 5) === 3 ? 12 : 20;
-      const dailyRate = monthlyFee / avgDays;
-      const openingBalance = parseFloat(s.openingBalance as string || "0");
-      const balance = openingBalance + (payMap.get(s.id) ?? 0) - (attMap.get(s.id) ?? 0) * dailyRate;
-      return { studentId: s.id, fullName: s.fullName, courseName: s.courseName || "", shift: s.shift, debt: balance < 0 ? Math.abs(balance) : 0 };
+      const monthlyFee = s.customMonthlyFee
+        ? parseFloat(s.customMonthlyFee as string)
+        : parseFloat((s.courseMonthlyFee as string) || "0");
+      const { netDebt } = computeStudentBalance({
+        monthlyFee,
+        weeklyDays: s.weeklyDays,
+        openingBalance: parseFloat((s.openingBalance as string) || "0"),
+        totalPaid: paymentMap.get(s.id) ?? 0,
+        presentDays: presentMap.get(s.id) ?? 0,
+      });
+      return {
+        studentId: s.id,
+        fullName: s.fullName,
+        courseName: s.courseName || "",
+        shift: s.shift,
+        debt: netDebt,
+      };
     })
     .filter(s => s.debt > 0)
     .sort((a, b) => b.debt - a.debt)

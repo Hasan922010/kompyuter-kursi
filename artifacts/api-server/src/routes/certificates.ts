@@ -1,51 +1,14 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { certificatesTable, studentsTable, coursesTable, settingsTable } from "@workspace/db";
-import { eq, or, sql } from "drizzle-orm";
+import { eq, or, desc } from "drizzle-orm";
 import { CreateCertificateBody } from "@workspace/api-zod";
+import { determineCertificateEligibility, normalizeDateInput } from "../lib/billing";
+import { requirePermission } from "../middlewares/auth";
 
 const router = Router();
 
-function calculateAge(birthDate: string): number {
-  const birth = new Date(birthDate);
-  const now = new Date();
-  let age = now.getFullYear() - birth.getFullYear();
-  const m = now.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
-  return age;
-}
-
-function calculateMonths(startDate: string): number {
-  const start = new Date(startDate);
-  const now = new Date();
-  return (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
-}
-
-function determineEligibility(
-  birthDate: string,
-  startDate: string,
-  attendanceDays: number
-): { certificateType: "diploma" | "certificate" | null; reason: string } {
-  const age = calculateAge(birthDate);
-  const months = calculateMonths(startDate);
-  const days = attendanceDays;
-
-  if (months >= 3 && days >= 60) {
-    if (age > 14) {
-      return { certificateType: "diploma", reason: "14 yoshdan yuqori, 60+ kun davomad, 3+ oy — Diplom" };
-    } else {
-      return { certificateType: "certificate", reason: "14 yosh yoki kichik, 60+ kun davomad, 3+ oy — Sertifikat" };
-    }
-  }
-
-  if (months >= 2 && days >= 40) {
-    return { certificateType: "certificate", reason: `2+ oy va ${days} kun davomad — Sertifikat` };
-  }
-
-  return { certificateType: null, reason: `Davomad yetarli emas (${days} kun, ${months} oy)` };
-}
-
-router.get("/eligible", async (req, res) => {
+router.get("/eligible", requirePermission("sertifikatlar", "canView"), async (_req, res) => {
   const students = await db
     .select({
       studentId: studentsTable.id,
@@ -61,9 +24,11 @@ router.get("/eligible", async (req, res) => {
     .where(or(eq(studentsTable.status, "active"), eq(studentsTable.status, "graduated")));
 
   const result = students.map(s => {
-    const age = calculateAge(s.birthDate);
-    const months = calculateMonths(s.startDate);
-    const { certificateType, reason } = determineEligibility(s.birthDate, s.startDate, s.attendanceDays);
+    const { certificateType, reason, age, months } = determineCertificateEligibility(
+      s.birthDate,
+      s.startDate,
+      s.attendanceDays,
+    );
     return {
       studentId: s.studentId,
       fullName: s.fullName,
@@ -82,7 +47,7 @@ router.get("/eligible", async (req, res) => {
   return res.json(result);
 });
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("sertifikatlar", "canView"), async (_req, res) => {
   const certs = await db
     .select({
       id: certificatesTable.id,
@@ -95,79 +60,89 @@ router.get("/", async (req, res) => {
     })
     .from(certificatesTable)
     .leftJoin(studentsTable, eq(certificatesTable.studentId, studentsTable.id))
-    .leftJoin(coursesTable, eq(studentsTable.courseId, coursesTable.id));
+    .leftJoin(coursesTable, eq(studentsTable.courseId, coursesTable.id))
+    .orderBy(desc(certificatesTable.id));
 
-  return res.json(certs.map(c => ({
-    ...c,
-    studentName: c.studentName || "",
-    courseName: c.courseName || "",
-    certificateType: c.certificateType as "certificate" | "diploma",
-  })));
+  return res.json(
+    certs.map(c => ({
+      ...c,
+      studentName: c.studentName || "",
+      courseName: c.courseName || "",
+      certificateType: c.certificateType as "certificate" | "diploma",
+    })),
+  );
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("sertifikatlar", "canCreate"), async (req, res) => {
   const parsed = CreateCertificateBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
   const { studentIds, issuedDate } = parsed.data;
+  const issuedDateStr = normalizeDateInput(issuedDate as Date | string);
 
-  const settingsRows = await db.select().from(settingsTable);
-  const settings = settingsRows[0];
-  const certPrefix = settings?.certPrefix ?? "CERT";
-  const diplomaPrefix = settings?.diplomaPrefix ?? "DIP";
-  const numLen = settings?.certNumberLength ?? 4;
-  let certCounter = settings?.certCounter ?? 1;
-  let diplomaCounter = settings?.diplomaCounter ?? 1;
+  const created = await db.transaction(async tx => {
+    const settingsRows = await tx.select().from(settingsTable).for("update");
+    const settings = settingsRows[0];
+    const certPrefix = settings?.certPrefix ?? "CERT";
+    const diplomaPrefix = settings?.diplomaPrefix ?? "DIP";
+    const numLen = settings?.certNumberLength ?? 4;
+    let certCounter = settings?.certCounter ?? 1;
+    let diplomaCounter = settings?.diplomaCounter ?? 1;
 
-  const created = [];
-  for (const studentId of studentIds) {
-    const [student] = await db
-      .select({ attendanceDays: studentsTable.attendanceDays, startDate: studentsTable.startDate, birthDate: studentsTable.birthDate })
-      .from(studentsTable)
-      .where(eq(studentsTable.id, studentId));
+    const inserted = [];
+    for (const studentId of studentIds) {
+      const [student] = await tx
+        .select({
+          attendanceDays: studentsTable.attendanceDays,
+          startDate: studentsTable.startDate,
+          birthDate: studentsTable.birthDate,
+        })
+        .from(studentsTable)
+        .where(eq(studentsTable.id, studentId));
+      if (!student) continue;
 
-    if (!student) continue;
+      const { certificateType } = determineCertificateEligibility(
+        student.birthDate,
+        student.startDate,
+        student.attendanceDays,
+      );
+      const certType = certificateType || "certificate";
 
-    const { certificateType } = determineEligibility(student.birthDate, student.startDate, student.attendanceDays);
-    const certType = certificateType || "certificate";
+      let certNumber: string;
+      if (certType === "diploma") {
+        certNumber = `${diplomaPrefix}-${String(diplomaCounter).padStart(numLen, "0")}`;
+        diplomaCounter++;
+      } else {
+        certNumber = `${certPrefix}-${String(certCounter).padStart(numLen, "0")}`;
+        certCounter++;
+      }
 
-    let certNumber: string;
-    if (certType === "diploma") {
-      const num = String(diplomaCounter).padStart(numLen, "0");
-      certNumber = `${diplomaPrefix}-${num}`;
-      diplomaCounter++;
-    } else {
-      const num = String(certCounter).padStart(numLen, "0");
-      certNumber = `${certPrefix}-${num}`;
-      certCounter++;
+      const [cert] = await tx
+        .insert(certificatesTable)
+        .values({
+          studentId,
+          certificateType: certType,
+          issuedDate: issuedDateStr,
+          certificateNumber: certNumber,
+        })
+        .returning();
+      inserted.push(cert);
+
+      await tx.update(studentsTable).set({ status: "graduated" }).where(eq(studentsTable.id, studentId));
     }
 
-    const [cert] = await db
-      .insert(certificatesTable)
-      .values({
-        studentId,
-        certificateType: certType,
-        issuedDate: issuedDate as unknown as string,
-        certificateNumber: certNumber,
-      })
-      .returning();
-    created.push(cert);
-
-    await db.update(studentsTable)
-      .set({ status: "graduated" })
-      .where(eq(studentsTable.id, studentId));
-  }
-
-  if (settings) {
-    await db.update(settingsTable).set({
-      certCounter,
-      diplomaCounter,
-    }).where(eq(settingsTable.id, settings.id));
-  }
+    if (settings) {
+      await tx
+        .update(settingsTable)
+        .set({ certCounter, diplomaCounter })
+        .where(eq(settingsTable.id, settings.id));
+    }
+    return inserted;
+  });
 
   return res.status(201).json(created[0] || {});
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("sertifikatlar", "canDelete"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   await db.delete(certificatesTable).where(eq(certificatesTable.id, id));
