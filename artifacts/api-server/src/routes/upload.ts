@@ -5,6 +5,13 @@ import fs from "fs";
 
 const router = Router();
 
+const ALLOWED_IMAGE_MIME: Record<string, string> = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
+
 export const UPLOADS_DIR = path.resolve(
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads"),
 );
@@ -15,7 +22,7 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname);
+    const ext = ALLOWED_IMAGE_MIME[file.mimetype] || ".bin";
     const name = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
     cb(null, name);
   },
@@ -25,10 +32,10 @@ const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) {
+    if (file.mimetype in ALLOWED_IMAGE_MIME) {
       cb(null, true);
     } else {
-      cb(new Error("Faqat rasm fayllari qabul qilinadi"));
+      cb(new Error("Faqat PNG, JPG, WEBP yoki GIF rasmlar qabul qilinadi"));
     }
   },
 });

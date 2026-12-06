@@ -5,7 +5,7 @@ import { eq, and, sql, inArray } from "drizzle-orm";
 import { SaveAttendanceBody, BulkSaveAttendanceBody } from "@workspace/api-zod";
 import { findPeriodForDate } from "./periods";
 import { computeStudentBalance, fetchStudentBalances, isWeekday, normalizeDateInput } from "../lib/billing";
-import { requireAnyPermission, requirePermission } from "../middlewares/auth";
+import { canAccessStudent, requireAnyPermission, requirePermission, resolveScopedTeacherId } from "../middlewares/auth";
 
 function countWeekdaysInMonth(year: number, month: number): number {
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -21,7 +21,10 @@ const router = Router();
 
 router.get("/", requirePermission("davomad", "canView"), async (req, res) => {
   const date = req.query.date as string | undefined;
-  const teacherId = req.query.teacherId ? Number(req.query.teacherId) : undefined;
+  const teacherId = resolveScopedTeacherId(
+    req.authUser,
+    req.query.teacherId ? Number(req.query.teacherId) : undefined,
+  );
   const shift = req.query.shift as string | undefined;
 
   if (!teacherId || !shift || !date) {
@@ -82,7 +85,7 @@ router.post("/", requirePermission("davomad", "canCreate"), async (req, res) => 
   const [studentStarts, existingRows] = studentIds.length > 0
     ? await Promise.all([
         db
-          .select({ id: studentsTable.id, startDate: studentsTable.startDate })
+          .select({ id: studentsTable.id, startDate: studentsTable.startDate, teacherId: studentsTable.teacherId })
           .from(studentsTable)
           .where(inArray(studentsTable.id, studentIds)),
         db
@@ -99,9 +102,12 @@ router.post("/", requirePermission("davomad", "canCreate"), async (req, res) => 
     : [[], []];
 
   const startDateMap = new Map(studentStarts.map(s => [s.id, s.startDate as string]));
+  const studentTeacherMap = new Map(studentStarts.map(s => [s.id, s.teacherId]));
   const existingMap = new Map(existingRows.map(r => [r.studentId, r]));
+  const scopedTeacherId = resolveScopedTeacherId(req.authUser, undefined);
 
   for (const record of records) {
+    if (scopedTeacherId !== undefined && studentTeacherMap.get(record.studentId) !== scopedTeacherId) continue;
     const studentStart = startDateMap.get(record.studentId);
     if (studentStart && dateStr < studentStart) continue;
 
@@ -203,7 +209,10 @@ router.get("/cleanup-invalid", requirePermission("davomad", "canUpdate"), async 
 });
 
 router.get("/missing-days", requirePermission("davomad", "canView"), async (req, res) => {
-  const teacherId = req.query.teacherId ? Number(req.query.teacherId) : undefined;
+  const teacherId = resolveScopedTeacherId(
+    req.authUser,
+    req.query.teacherId ? Number(req.query.teacherId) : undefined,
+  );
   const shift = req.query.shift as string | undefined;
   const month = req.query.month as string | undefined;
 
@@ -268,7 +277,10 @@ router.get("/missing-days", requirePermission("davomad", "canView"), async (req,
 });
 
 router.get("/monthly-debt", requirePermission("davomad", "canView"), async (req, res) => {
-  const teacherId = req.query.teacherId ? Number(req.query.teacherId) : undefined;
+  const teacherId = resolveScopedTeacherId(
+    req.authUser,
+    req.query.teacherId ? Number(req.query.teacherId) : undefined,
+  );
   const shift = req.query.shift as string | undefined;
   const month = req.query.month as string | undefined;
 
@@ -405,7 +417,8 @@ router.post("/bulk", requirePermission("davomad", "canCreate"), async (req, res)
   const parsed = BulkSaveAttendanceBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error });
 
-  const { teacherId, shift, days, defaultStatus } = parsed.data;
+  const { teacherId: reqTeacherId, shift, days, defaultStatus } = parsed.data;
+  const teacherId = resolveScopedTeacherId(req.authUser, reqTeacherId) ?? reqTeacherId;
   const validDays = days.map(d => normalizeDateInput(d)).filter(isWeekday);
   if (validDays.length === 0) {
     return res.status(400).json({ error: "Dam olish kunlari uchun davomat saqlab bo'lmaydi" });
@@ -469,6 +482,9 @@ router.get(
   async (req, res) => {
     const studentId = parseInt(String(req.params.id));
     if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
+    if (!(await canAccessStudent(req.authUser, studentId))) {
+      return res.status(403).json({ error: "Bu o'quvchiga ruxsatingiz yo'q" });
+    }
     const limit = req.query.limit ? parseInt(req.query.limit as string) : 200;
 
     const records = await db

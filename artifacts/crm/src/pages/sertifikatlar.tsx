@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { escapeHtml } from "@/lib/utils";
 
 type FilterType = "all" | "diploma" | "certificate" | "insufficient" | "age_above_14" | "age_14_or_under" | "graduated";
 
@@ -99,17 +100,17 @@ function printWithTemplate(cert: any, templateUrl: string, orgName: string) {
 function printDefaultCertificate(cert: any, orgName: string) {
   const certContent = `
     <div style="font-family:Arial,sans-serif;max-width:800px;margin:0 auto;padding:40px;border:10px solid #1e293b;text-align:center;background:#f8fafc;position:relative;">
-      <div style="position:absolute;top:20px;right:20px;font-size:12px;color:#64748b;">№: ${cert.certificateNumber || cert.id}</div>
+      <div style="position:absolute;top:20px;right:20px;font-size:12px;color:#64748b;">№: ${escapeHtml(cert.certificateNumber || cert.id)}</div>
       <h1 style="color:#0f172a;font-size:48px;margin-bottom:10px;text-transform:uppercase;">
         ${cert.certificateType === "diploma" ? "DIPLOM" : "SERTIFIKAT"}
       </h1>
-      <p style="font-size:18px;color:#64748b;margin-bottom:40px;">${orgName} tomonidan berildi</p>
-      <h2 style="font-size:32px;color:#1e293b;margin-bottom:20px;">${cert.studentName}</h2>
+      <p style="font-size:18px;color:#64748b;margin-bottom:40px;">${escapeHtml(orgName)} tomonidan berildi</p>
+      <h2 style="font-size:32px;color:#1e293b;margin-bottom:20px;">${escapeHtml(cert.studentName)}</h2>
       <p style="font-size:20px;line-height:1.6;margin-bottom:40px;">
-        Ushbu hujjat tasdiqlaydiki, yuqorida ismi keltirilgan shaxs <strong>${cert.courseName}</strong> kursini muvaffaqiyatli tamomladi.
+        Ushbu hujjat tasdiqlaydiki, yuqorida ismi keltirilgan shaxs <strong>${escapeHtml(cert.courseName)}</strong> kursini muvaffaqiyatli tamomladi.
       </p>
       <div style="display:flex;justify-content:space-between;margin-top:60px;border-top:1px solid #cbd5e1;padding-top:20px;">
-        <div><p style="margin:0;font-weight:bold;">Berilgan sana:</p><p style="margin:5px 0 0;">${format(new Date(cert.issuedDate), "dd.MM.yyyy")}</p></div>
+        <div><p style="margin:0;font-weight:bold;">Berilgan sana:</p><p style="margin:5px 0 0;">${escapeHtml(format(new Date(cert.issuedDate), "dd.MM.yyyy"))}</p></div>
         <div><p style="margin:0;font-weight:bold;">Direktor:</p><p style="margin:5px 0 0;font-family:'Brush Script MT',cursive;font-size:24px;">Imzo</p></div>
       </div>
     </div>`;

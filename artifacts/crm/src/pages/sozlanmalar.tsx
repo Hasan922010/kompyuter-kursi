@@ -540,7 +540,7 @@ export default function Sozlanmalar() {
                         e.target.value = "";
                       }}
                     />
-                    <p className="text-xs text-muted-foreground mt-2">PNG, JPG, SVG — max 5MB</p>
+                    <p className="text-xs text-muted-foreground mt-2">PNG, JPG, WEBP — max 5MB</p>
                   </div>
                 </div>
               </CardContent>

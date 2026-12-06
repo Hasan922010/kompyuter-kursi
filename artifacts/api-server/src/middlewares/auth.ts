@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { db, usersTable, permissionsTable } from "@workspace/db";
+import { db, usersTable, permissionsTable, studentsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 
 export interface AuthUser {
@@ -89,4 +89,30 @@ export function requireAnyPermission(checks: Array<[string, PermissionAction]>) 
     }
     return res.status(403).json({ error: "Bu amal uchun ruxsatingiz yo'q." });
   };
+}
+
+/** For teacher role, forces queries to the teacher's own teacherId (-1 if unlinked). */
+export function resolveScopedTeacherId(
+  user: AuthUser | undefined,
+  requestedTeacherId: number | undefined,
+): number | undefined {
+  if (user?.role === "teacher") {
+    return user.teacherId ?? -1;
+  }
+  return requestedTeacherId;
+}
+
+/** Checks that a teacher can only access students assigned to them. */
+export async function canAccessStudent(
+  user: AuthUser | undefined,
+  studentId: number,
+): Promise<boolean> {
+  if (!user) return false;
+  if (user.role !== "teacher") return true;
+  if (!user.teacherId) return false;
+  const [row] = await db
+    .select({ teacherId: studentsTable.teacherId })
+    .from(studentsTable)
+    .where(eq(studentsTable.id, studentId));
+  return row?.teacherId === user.teacherId;
 }

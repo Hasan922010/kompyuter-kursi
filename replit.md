@@ -36,7 +36,7 @@ Full-featured Computer Learning Center CRM in Uzbek language.
 
 ### Admin Credentials
 - Username: `admin`
-- Password: `admin123`
+- Password: set via `ADMIN_PASSWORD` env var on initial seed (change immediately after setup)
 
 ### Pages (All in Uzbek)
 - `/login` — Login page
@@ -76,7 +76,7 @@ Tables: `users`, `teachers`, `courses`, `students`, `attendance`, `payments`, `e
 - 6 students
 - 4 payments, 4 expenses
 - 1 settings record
-- Admin user (admin/admin123 - bcrypt hashed)
+- Admin user (`admin` - bcrypt hashed)
 - Permissions for all 3 roles (admin=all, operator=limited, teacher=minimal)
 
 ### Auth & Security

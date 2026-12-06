@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney } from "@/lib/utils";
+import { escapeHtml, formatMoney } from "@/lib/utils";
 
 function thisMonthStr() {
   const d = new Date();
@@ -75,12 +75,12 @@ export default function Hisobotlar() {
         <style>body{font-family:sans-serif}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}th{background:#f5f5f5}</style>
       </head><body>
         <h2>Moliyaviy Hisobot</h2>
-        ${startDate || endDate ? `<p>Davr: ${startDate || "..."} dan ${endDate || "..."} gacha</p>` : ""}
+        ${startDate || endDate ? `<p>Davr: ${escapeHtml(startDate || "...")} dan ${escapeHtml(endDate || "...")} gacha</p>` : ""}
         <h3>Umumiy ko'rsatkichlar</h3>
         <ul>
-          <li>Jami tushumlar: ${formatMoney(report?.totalPayments || 0)}</li>
-          <li>Jami xarajatlar: ${formatMoney(report?.totalExpenses || 0)}</li>
-          <li>Sof foyda: ${formatMoney(report?.netProfit || 0)}</li>
+          <li>Jami tushumlar: ${escapeHtml(formatMoney(report?.totalPayments || 0))}</li>
+          <li>Jami xarajatlar: ${escapeHtml(formatMoney(report?.totalExpenses || 0))}</li>
+          <li>Sof foyda: ${escapeHtml(formatMoney(report?.netProfit || 0))}</li>
         </ul>
       </body></html>`);
       printWindow.document.close();

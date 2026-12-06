@@ -5,6 +5,7 @@ import { eq, ilike, and, ne, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
 const router = Router();
+const VALID_ROLES = new Set(["admin", "operator", "teacher"]);
 
 router.get("/", async (req, res) => {
   const search = req.query.search as string | undefined;
@@ -40,6 +41,9 @@ router.post("/", async (req, res) => {
   const { username, password, fullName, role, phone, status, teacherId } = req.body;
   if (!username || !password || !fullName || !role) {
     return res.status(400).json({ error: "Majburiy maydonlar to'ldirilmagan" });
+  }
+  if (!VALID_ROLES.has(role)) {
+    return res.status(400).json({ error: "Noto'g'ri rol" });
   }
   if (password.length < 6) {
     return res.status(400).json({ error: "Parol kamida 6 ta belgidan iborat bo'lsin" });
@@ -95,6 +99,12 @@ router.put("/:id", async (req, res) => {
   if (!fullName || !role) {
     return res.status(400).json({ error: "Majburiy maydonlar to'ldirilmagan" });
   }
+  if (!VALID_ROLES.has(role)) {
+    return res.status(400).json({ error: "Noto'g'ri rol" });
+  }
+  if (id === req.authUser?.id && (role !== "admin" || status === "inactive")) {
+    return res.status(400).json({ error: "O'zingizning admin huquqingizni yoki holatingizni o'chira olmaysiz" });
+  }
 
   // Check username uniqueness if changed
   if (username) {
@@ -134,11 +144,14 @@ router.put("/:id", async (req, res) => {
 });
 
 router.patch("/:id/status", async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const { status } = req.body;
   if (!["active", "inactive"].includes(status)) {
     return res.status(400).json({ error: "Noto'g'ri holat" });
+  }
+  if (id === req.authUser?.id && status === "inactive") {
+    return res.status(400).json({ error: "O'zingizni nofaol qila olmaysiz" });
   }
   const [updated] = await db.update(usersTable).set({ status, updatedAt: sql`now()` }).where(eq(usersTable.id, id)).returning();
   if (!updated) return res.status(404).json({ error: "Foydalanuvchi topilmadi" });
@@ -146,8 +159,11 @@ router.patch("/:id/status", async (req, res) => {
 });
 
 router.delete("/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
+  if (id === req.authUser?.id) {
+    return res.status(400).json({ error: "O'zingizni o'chira olmaysiz" });
+  }
   await db.delete(usersTable).where(eq(usersTable.id, id));
   return res.status(204).send();
 });

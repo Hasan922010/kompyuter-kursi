@@ -5,7 +5,7 @@ import { eq, and, gte, lte, sql, desc } from "drizzle-orm";
 import { CreatePaymentBody, GetPaymentsQueryParams } from "@workspace/api-zod";
 import { findActivePeriod, syncPeriods } from "./periods";
 import { normalizeDateInput } from "../lib/billing";
-import { requireAnyPermission, requirePermission } from "../middlewares/auth";
+import { requireAnyPermission, requirePermission, resolveScopedTeacherId } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -29,11 +29,16 @@ router.get(
     if (studentId) conditions.push(eq(paymentsTable.studentId, studentId));
     if (startDate) conditions.push(gte(paymentsTable.date, startDate as unknown as string));
     if (endDate) conditions.push(lte(paymentsTable.date, endDate as unknown as string));
+    const scopedTeacherId = resolveScopedTeacherId(req.authUser, undefined);
+    if (scopedTeacherId !== undefined) {
+      conditions.push(eq(studentsTable.teacherId, scopedTeacherId));
+    }
     const where = conditions.length ? and(...conditions) : undefined;
 
     const [countResult] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(paymentsTable)
+      .leftJoin(studentsTable, eq(paymentsTable.studentId, studentsTable.id))
       .where(where);
     const total = countResult.count;
 

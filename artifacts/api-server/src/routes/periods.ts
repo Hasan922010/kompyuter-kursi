@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { studentPeriodsTable, studentsTable, coursesTable, attendanceTable, paymentsTable } from "@workspace/db";
 import { eq, and, sql, asc } from "drizzle-orm";
 import { addMonthsSafe, computePeriodChainStep, toDateStr } from "../lib/billing";
-import { requireAnyPermission, requirePermission } from "../middlewares/auth";
+import { canAccessStudent, requireAnyPermission, requirePermission } from "../middlewares/auth";
 
 const router = Router();
 
@@ -184,6 +184,9 @@ export async function findActivePeriod(studentId: number): Promise<number | null
 router.get("/student/:studentId", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const studentId = parseInt(String(req.params.studentId));
   if (isNaN(studentId)) return res.status(400).json({ error: "Noto'g'ri ID" });
+  if (!(await canAccessStudent(req.authUser, studentId))) {
+    return res.status(403).json({ error: "Bu o'quvchiga ruxsatingiz yo'q" });
+  }
 
   await syncPeriods(studentId);
 

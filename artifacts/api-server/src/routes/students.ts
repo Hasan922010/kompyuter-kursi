@@ -21,7 +21,7 @@ import {
   normalizeDateInput,
   toDateStr,
 } from "../lib/billing";
-import { requirePermission } from "../middlewares/auth";
+import { canAccessStudent, requirePermission, resolveScopedTeacherId } from "../middlewares/auth";
 
 const router = Router();
 
@@ -51,7 +51,10 @@ router.get("/", requirePermission("oquvchilar", "canView"), async (req, res) => 
   const search = query.success ? query.data.search : undefined;
   const status = query.success ? query.data.status : undefined;
   const courseId = query.success ? query.data.courseId : undefined;
-  const teacherId = query.success ? query.data.teacherId : undefined;
+  const teacherId = resolveScopedTeacherId(
+    req.authUser,
+    query.success ? query.data.teacherId : undefined,
+  );
   const offset = (page - 1) * limit;
 
   const conditions = [];
@@ -198,6 +201,9 @@ router.post("/", requirePermission("oquvchilar", "canCreate"), async (req, res) 
 router.get("/:id/payment-info", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
+  if (!(await canAccessStudent(req.authUser, id))) {
+    return res.status(403).json({ error: "Bu o'quvchiga ruxsatingiz yo'q" });
+  }
 
   const [row] = await db
     .select({
@@ -278,6 +284,9 @@ router.get("/:id/payment-info", requirePermission("oquvchilar", "canView"), asyn
 router.get("/:id/monthly-history", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
+  if (!(await canAccessStudent(req.authUser, id))) {
+    return res.status(403).json({ error: "Bu o'quvchiga ruxsatingiz yo'q" });
+  }
 
   const [student] = await db
     .select({
@@ -372,6 +381,9 @@ router.get("/:id/monthly-history", requirePermission("oquvchilar", "canView"), a
 router.get("/:id", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
+  if (!(await canAccessStudent(req.authUser, id))) {
+    return res.status(403).json({ error: "Bu o'quvchiga ruxsatingiz yo'q" });
+  }
   const [student] = await db
     .select({
       id: studentsTable.id,
@@ -521,6 +533,9 @@ router.put("/:id", requirePermission("oquvchilar", "canUpdate"), async (req, res
 router.get("/:id/history", requirePermission("oquvchilar", "canView"), async (req, res) => {
   const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
+  if (!(await canAccessStudent(req.authUser, id))) {
+    return res.status(403).json({ error: "Bu o'quvchiga ruxsatingiz yo'q" });
+  }
   const history = await db
     .select()
     .from(studentHistoryTable)

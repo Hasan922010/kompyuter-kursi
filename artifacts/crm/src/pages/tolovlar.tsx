@@ -28,7 +28,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { format } from "date-fns";
-import { formatMoney } from "@/lib/utils";
+import { escapeHtml, formatMoney } from "@/lib/utils";
 import { MoneyInput } from "@/components/MoneyInput";
 import { cn } from "@/lib/utils";
 
@@ -203,18 +203,18 @@ export default function Tolovlar() {
   </style>
 </head>
 <body>
-  <div class="org-name">${orgName}</div>
+  <div class="org-name">${escapeHtml(orgName)}</div>
   <div class="title">TO'LOV CHEKI</div>
   <div class="divider"></div>
-  <div class="row"><span class="label">Kvitansiya:</span><span class="bold">${payment.receiptNumber || ("#" + payment.id)}</span></div>
-  <div class="row"><span class="label">Sana:</span><span>${format(new Date(payment.date + 'T12:00:00'), "dd.MM.yyyy")}</span></div>
+  <div class="row"><span class="label">Kvitansiya:</span><span class="bold">${escapeHtml(payment.receiptNumber || ("#" + payment.id))}</span></div>
+  <div class="row"><span class="label">Sana:</span><span>${escapeHtml(format(new Date(payment.date + 'T12:00:00'), "dd.MM.yyyy"))}</span></div>
   <div class="divider"></div>
   <div class="row"><span class="label">O'quvchi:</span><span></span></div>
-  <div style="font-size:8pt;font-weight:bold;margin:1px 0 2px;">${payment.studentName}</div>
-  <div class="row"><span class="label">Kurs:</span><span>${payment.courseName}</span></div>
-  <div class="row"><span class="label">To'lov turi:</span><span>${PAYMENT_TYPE_LABELS[payment.paymentType] ?? payment.paymentType}</span></div>
+  <div style="font-size:8pt;font-weight:bold;margin:1px 0 2px;">${escapeHtml(payment.studentName)}</div>
+  <div class="row"><span class="label">Kurs:</span><span>${escapeHtml(payment.courseName)}</span></div>
+  <div class="row"><span class="label">To'lov turi:</span><span>${escapeHtml(PAYMENT_TYPE_LABELS[payment.paymentType] ?? payment.paymentType)}</span></div>
   <div class="divider"></div>
-  <div class="total-row">JAMI: ${formatMoney(payment.amount)}</div>
+  <div class="total-row">JAMI: ${escapeHtml(formatMoney(payment.amount))}</div>
   <div class="divider"></div>
   <div class="footer">Xizmatlaringiz uchun rahmat!</div>
 </body>

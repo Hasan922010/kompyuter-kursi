@@ -13,7 +13,15 @@ import { logger } from "./lib/logger";
 const app: Express = express();
 const isProd = process.env.NODE_ENV === "production";
 
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
+
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "same-origin");
+  next();
+});
 
 app.use(
   pinoHttp({
@@ -34,7 +42,13 @@ app.use(
     },
   }),
 );
-app.use(cors({ origin: process.env.CORS_ORIGIN || true, credentials: true }));
+const corsOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map(s => s.trim())
+  .filter(Boolean);
+if (corsOrigins.length > 0) {
+  app.use(cors({ origin: corsOrigins, credentials: true }));
+}
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -58,7 +72,11 @@ app.use(
   }),
 );
 
-app.use("/api/uploads", express.static(UPLOADS_DIR));
+app.use("/api/uploads", (_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+  next();
+}, express.static(UPLOADS_DIR));
 
 app.use("/api", (req, res, next) => {
   if (req.path.startsWith("/auth/")) return next();
