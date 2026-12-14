@@ -5,6 +5,20 @@ import { eq, ilike, and, sql } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/auth";
 
 const router = Router();
+const VALID_GROUP_STATUSES = new Set(["active", "inactive", "completed"]);
+
+function parseGroupPayload(body: Record<string, unknown>) {
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const shift = typeof body?.shift === "string" ? body.shift.trim() : "";
+  const teacherId = Number(body?.teacherId);
+  const courseId = Number(body?.courseId);
+  const scheduleDays = typeof body?.scheduleDays === "string" && body.scheduleDays.trim() ? body.scheduleDays.trim() : "1,2,3,4,5";
+  const status = typeof body?.status === "string" && VALID_GROUP_STATUSES.has(body.status) ? body.status : "active";
+  if (!name || !shift || !Number.isInteger(teacherId) || teacherId <= 0 || !Number.isInteger(courseId) || courseId <= 0) {
+    return null;
+  }
+  return { name, teacherId, courseId, shift, scheduleDays, status };
+}
 
 router.get("/", async (req, res) => {
   const search = req.query.search as string | undefined;
@@ -54,18 +68,11 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", requireAdmin, async (req, res) => {
-  const { name, teacherId, courseId, shift, scheduleDays, status } = req.body;
-  if (!name || !teacherId || !courseId || !shift) {
-    return res.status(400).json({ error: "Nomi, o'qituvchi, kurs va smena majburiy" });
+  const data = parseGroupPayload(req.body ?? {});
+  if (!data) {
+    return res.status(400).json({ error: "Nomi, o'qituvchi, kurs va smena to'g'ri kiritilishi shart" });
   }
-  const [group] = await db.insert(groupsTable).values({
-    name,
-    teacherId: Number(teacherId),
-    courseId: Number(courseId),
-    shift,
-    scheduleDays: scheduleDays || "1,2,3,4,5",
-    status: status || "active",
-  }).returning();
+  const [group] = await db.insert(groupsTable).values(data).returning();
   return res.status(201).json(group);
 });
 
@@ -96,14 +103,11 @@ router.get("/:id", async (req, res) => {
 router.put("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
-  const { name, teacherId, courseId, shift, scheduleDays, status } = req.body;
-  if (!name || !teacherId || !courseId || !shift) {
-    return res.status(400).json({ error: "Nomi, o'qituvchi, kurs va smena majburiy" });
+  const data = parseGroupPayload(req.body ?? {});
+  if (!data) {
+    return res.status(400).json({ error: "Nomi, o'qituvchi, kurs va smena to'g'ri kiritilishi shart" });
   }
-  const [updated] = await db.update(groupsTable)
-    .set({ name, teacherId: Number(teacherId), courseId: Number(courseId), shift, scheduleDays: scheduleDays || "1,2,3,4,5", status: status || "active" })
-    .where(eq(groupsTable.id, id))
-    .returning();
+  const [updated] = await db.update(groupsTable).set(data).where(eq(groupsTable.id, id)).returning();
   if (!updated) return res.status(404).json({ error: "Guruh topilmadi" });
   return res.json(updated);
 });

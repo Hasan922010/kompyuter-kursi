@@ -3,17 +3,10 @@ import {
   useGetSettings,
   useUpdateSettings,
   getGetSettingsQueryKey,
-  useGetUsers,
-  useCreateUser,
-  useUpdateUser,
-  useDeleteUser,
-  useUpdateUserStatus,
-  getGetUsersQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Save, Settings2, ShieldCheck, Palette, UserPlus, Pencil, Trash2,
-  Search, Users, ToggleLeft, ToggleRight, Eye, EyeOff, ImageIcon, Upload, X, Send, Award,
+  Save, Settings2, ShieldCheck, Palette, ImageIcon, Upload, X, Award,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,17 +21,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { useAuth } from "@/contexts/AuthContext";
+import { apiJson } from "@/lib/api";
 
 const settingsSchema = z.object({
   appName: z.string().min(1, "Dastur nomi majburiy"),
@@ -54,17 +37,6 @@ const settingsSchema = z.object({
 });
 
 type SettingsFormValues = z.infer<typeof settingsSchema>;
-
-const userSchema = z.object({
-  username: z.string().min(3, "Login kamida 3 ta belgidan iborat bo'lsin"),
-  password: z.string().optional(),
-  fullName: z.string().min(2, "F.I.Sh kamida 2 ta belgidan iborat bo'lsin"),
-  role: z.enum(["admin", "operator", "teacher"]),
-  phone: z.string().optional(),
-  status: z.enum(["active", "inactive"]).default("active"),
-});
-
-type UserFormValues = z.infer<typeof userSchema>;
 
 const DEFAULT_SIDEBAR_COLORS = {
   sidebarBgColor: "#1e293b",
@@ -88,37 +60,13 @@ const SIDEBAR_COLOR_LABELS: Record<string, string> = {
   sidebarBorderColor: "Chegara rangi",
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
-  operator: "Operator",
-  teacher: "O'qituvchi",
-};
-
 export default function Sozlanmalar() {
   const { data: settings, isLoading } = useGetSettings();
   const updateSettings = useUpdateSettings();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { isAdmin } = useAuth();
 
   const [sidebarColors, setSidebarColors] = useState<Record<string, string>>(DEFAULT_SIDEBAR_COLORS);
-  const [userSearch, setUserSearch] = useState("");
-  const [userRoleFilter, setUserRoleFilter] = useState<string>("all");
-  const [showUserDialog, setShowUserDialog] = useState(false);
-  const [editingUser, setEditingUser] = useState<any>(null);
-  const [deletingUser, setDeletingUser] = useState<any>(null);
-  const [showPassword, setShowPassword] = useState(false);
-
-  const { data: usersData } = useGetUsers(
-    { search: userSearch || undefined, role: userRoleFilter !== "all" ? userRoleFilter : undefined },
-    { query: { enabled: isAdmin } as any }
-  );
-
-  const createUser = useCreateUser();
-  const updateUser = useUpdateUser();
-  const deleteUser = useDeleteUser();
-  const updateUserStatus = useUpdateUserStatus();
-
   const [logoUrl, setLogoUrl] = useState<string>("");
   const [bannerUrl, setBannerUrl] = useState<string>("");
   const [isUploadingStorage, setIsUploadingStorage] = useState(false);
@@ -137,18 +85,6 @@ export default function Sozlanmalar() {
       diplomaPrefix: "DIP",
       diplomaCounter: 1,
       certNumberLength: 4,
-    },
-  });
-
-  const userForm = useForm<UserFormValues>({
-    resolver: zodResolver(userSchema),
-    defaultValues: {
-      username: "",
-      password: "",
-      fullName: "",
-      role: "operator",
-      phone: "",
-      status: "active",
     },
   });
 
@@ -187,9 +123,7 @@ export default function Sozlanmalar() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData, credentials: "include" });
-      if (!res.ok) throw new Error("Upload failed");
-      const { url: serveUrl } = await res.json();
+      const { url: serveUrl } = await apiJson<{ url: string }>("/api/upload", { method: "POST", body: formData });
       if (type === "logo") {
         setLogoUrl(serveUrl);
         updateSettings.mutate({ data: { logoUrl: serveUrl } }, {
@@ -254,82 +188,6 @@ export default function Sozlanmalar() {
     });
   };
 
-  const openAddUser = () => {
-    setEditingUser(null);
-    userForm.reset({ username: "", password: "", fullName: "", role: "operator", phone: "", status: "active" });
-    setShowUserDialog(true);
-  };
-
-  const openEditUser = (user: any) => {
-    setEditingUser(user);
-    userForm.reset({
-      username: user.username,
-      password: "",
-      fullName: user.fullName,
-      role: user.role,
-      phone: user.phone || "",
-      status: user.status,
-    });
-    setShowUserDialog(true);
-  };
-
-  const handleUserSubmit = (data: UserFormValues) => {
-    if (editingUser) {
-      const payload: any = { ...data };
-      if (!payload.password) delete payload.password;
-      updateUser.mutate({ id: editingUser.id, data: payload }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey() });
-          toast({ title: "Foydalanuvchi yangilandi" });
-          setShowUserDialog(false);
-        },
-        onError: (err: any) => {
-          const msg = err?.data?.error || "Xatolik yuz berdi";
-          toast({ title: msg, variant: "destructive" });
-        },
-      });
-    } else {
-      if (!data.password || data.password.length < 6) {
-        userForm.setError("password", { message: "Parol kamida 6 ta belgidan iborat bo'lsin" });
-        return;
-      }
-      createUser.mutate({ data: data as any }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey() });
-          toast({ title: "Foydalanuvchi qo'shildi" });
-          setShowUserDialog(false);
-        },
-        onError: (err: any) => {
-          const msg = err?.data?.error || "Xatolik yuz berdi";
-          toast({ title: msg, variant: "destructive" });
-        },
-      });
-    }
-  };
-
-  const handleDeleteUser = () => {
-    if (!deletingUser) return;
-    deleteUser.mutate({ id: deletingUser.id }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey() });
-        toast({ title: "Foydalanuvchi o'chirildi" });
-        setDeletingUser(null);
-      },
-      onError: () => toast({ title: "Xatolik yuz berdi", variant: "destructive" }),
-    });
-  };
-
-  const handleToggleStatus = (user: any) => {
-    const newStatus = user.status === "active" ? "inactive" : "active";
-    updateUserStatus.mutate({ id: user.id, data: { status: newStatus } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey() });
-        toast({ title: `Foydalanuvchi ${newStatus === "active" ? "faollashtirildi" : "bloklandi"}` });
-      },
-      onError: () => toast({ title: "Xatolik yuz berdi", variant: "destructive" }),
-    });
-  };
-
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -362,14 +220,6 @@ export default function Sozlanmalar() {
           </TabsTrigger>
           <TabsTrigger value="roles" className="flex-1 sm:flex-none">
             <ShieldCheck className="mr-2 h-4 w-4" /> Rollar
-          </TabsTrigger>
-          {isAdmin && (
-            <TabsTrigger value="users" className="flex-1 sm:flex-none">
-              <Users className="mr-2 h-4 w-4" /> Foydalanuvchilar
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="telegram" className="flex-1 sm:flex-none">
-            <Send className="mr-2 h-4 w-4" /> Telegram
           </TabsTrigger>
         </TabsList>
 
@@ -677,318 +527,7 @@ export default function Sozlanmalar() {
             </CardContent>
           </Card>
         </TabsContent>
-
-        {/* USERS TAB */}
-        {isAdmin && (
-          <TabsContent value="users" className="pt-4">
-            <Card>
-              <CardHeader>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div>
-                    <CardTitle>Foydalanuvchilar</CardTitle>
-                    <CardDescription>Tizim foydalanuvchilarini boshqarish</CardDescription>
-                  </div>
-                  <Button onClick={openAddUser}>
-                    <UserPlus className="mr-2 h-4 w-4" /> Foydalanuvchi qo'shish
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {/* Filters */}
-                <div className="flex flex-col sm:flex-row gap-3 mb-4">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="F.I.Sh bo'yicha qidirish..."
-                      value={userSearch}
-                      onChange={(e) => setUserSearch(e.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
-                  <Select value={userRoleFilter} onValueChange={setUserRoleFilter}>
-                    <SelectTrigger className="w-[160px]">
-                      <SelectValue placeholder="Rol" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Barcha rollar</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
-                      <SelectItem value="operator">Operator</SelectItem>
-                      <SelectItem value="teacher">O'qituvchi</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Users table */}
-                <div className="rounded-md border overflow-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>F.I.Sh</TableHead>
-                        <TableHead>Login</TableHead>
-                        <TableHead>Rol</TableHead>
-                        <TableHead>Telefon</TableHead>
-                        <TableHead>Holat</TableHead>
-                        <TableHead className="text-right">Amallar</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {usersData?.data?.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                            Foydalanuvchilar topilmadi
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {usersData?.data?.map((user: any) => (
-                        <TableRow key={user.id}>
-                          <TableCell className="font-medium">{user.fullName}</TableCell>
-                          <TableCell className="text-muted-foreground">{user.username}</TableCell>
-                          <TableCell>
-                            <Badge variant={user.role === "admin" ? "default" : user.role === "operator" ? "secondary" : "outline"}>
-                              {ROLE_LABELS[user.role] || user.role}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">{user.phone || "—"}</TableCell>
-                          <TableCell>
-                            <Badge variant={user.status === "active" ? "default" : "destructive"} className={user.status === "active" ? "bg-green-500" : ""}>
-                              {user.status === "active" ? "Faol" : "Faol emas"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <Button
-                                variant="ghost" size="icon"
-                                onClick={() => handleToggleStatus(user)}
-                                title={user.status === "active" ? "Bloklash" : "Faollashtirish"}
-                              >
-                                {user.status === "active" ? (
-                                  <ToggleRight className="h-4 w-4 text-green-500" />
-                                ) : (
-                                  <ToggleLeft className="h-4 w-4 text-muted-foreground" />
-                                )}
-                              </Button>
-                              <Button variant="ghost" size="icon" onClick={() => openEditUser(user)}>
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button variant="ghost" size="icon" className="text-destructive"
-                                onClick={() => setDeletingUser(user)}>
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                <p className="text-sm text-muted-foreground mt-2">
-                  Jami: {usersData?.total ?? 0} foydalanuvchi
-                </p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        )}
-
-        {/* TELEGRAM TAB */}
-        <TabsContent value="telegram" className="pt-4">
-          <div className="space-y-6 max-w-2xl">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Send className="h-5 w-5" />Telegram Bot Sozlamalari</CardTitle>
-                <CardDescription>Telegram bot orqali qarzdorlar va past davomatlarga avtomatik xabar yuborish</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="rounded-lg border bg-muted/50 p-4 space-y-2">
-                  <p className="text-sm font-medium">Botni qanday sozlash kerak?</p>
-                  <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
-                    <li>Telegramda @BotFather ga boring va /newbot yuboring</li>
-                    <li>Botga nom va username bering — BotFather sizga token beradi</li>
-                    <li>Tokenni quyidagi maydonga kiriting</li>
-                    <li>Botni guruh/kanalingizga qo'shing va chat ID ni kiriting</li>
-                    <li>"Ulanishni tekshirish" tugmasini bosing</li>
-                  </ol>
-                </div>
-                <div className="space-y-3">
-                  <div>
-                    <Label>Bot Token</Label>
-                    <Input
-                      type="password"
-                      placeholder="1234567890:ABCDefGhIJKlmNoPQRsTUVwxyZ"
-                      className="mt-1 font-mono"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">@BotFather dan olingan token</p>
-                  </div>
-                  <div>
-                    <Label>Chat ID</Label>
-                    <Input
-                      placeholder="-1001234567890"
-                      className="mt-1 font-mono"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">Xabar yuboriladigan guruh yoki kanal ID si</p>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" className="gap-2">
-                    <Send className="h-4 w-4" />Ulanishni tekshirish
-                  </Button>
-                  <Button className="gap-2">
-                    <Save className="h-4 w-4" />Saqlash
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Bildirishnoma Shablonlari</CardTitle>
-                <CardDescription>Har bir vaziyat uchun xabar matni</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label>Qarz eslatma xabari</Label>
-                  <textarea
-                    className="mt-1 w-full min-h-[80px] rounded-md border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
-                    defaultValue={"Hurmatli {ismi}, sizning {markaz_nomi} ga {qarz} so'm qarzingiz bor. Iltimos to'lovni amalga oshiring."}
-                    readOnly
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">{"Mavjud o'zgaruvchilar: {ismi}, {markaz_nomi}, {qarz}, {kurs}"}</p>
-                </div>
-                <div>
-                  <Label>Past davomat eslatmasi</Label>
-                  <textarea
-                    className="mt-1 w-full min-h-[80px] rounded-md border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
-                    defaultValue={"Hurmatli {ismi}, bu oy siz {kelgan_kun} kun darsga keldingiz. Davomatingizga e'tibor bering."}
-                    readOnly
-                  />
-                </div>
-                <p className="text-sm text-muted-foreground border rounded-md p-3 bg-muted/30">
-                  <strong>Eslatma:</strong> Bu funksiya hozirda ishlab chiqilmoqda. Token va Chat ID saqlangandan so'ng, bildirishnomalar Hisobotlar sahifasidagi "Bildirishnomalar" bo'limidan yuboriladi.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
       </Tabs>
-
-      {/* User Dialog */}
-      <Dialog open={showUserDialog} onOpenChange={setShowUserDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {editingUser ? "Foydalanuvchini tahrirlash" : "Yangi foydalanuvchi"}
-            </DialogTitle>
-            <DialogDescription className="sr-only">Foydalanuvchi ma'lumotlarini kiriting</DialogDescription>
-          </DialogHeader>
-          <Form {...userForm}>
-            <form onSubmit={userForm.handleSubmit(handleUserSubmit)} className="space-y-4">
-              <FormField control={userForm.control} name="fullName" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>F.I.Sh <span className="text-destructive">*</span></FormLabel>
-                  <FormControl><Input {...field} placeholder="To'liq ism" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={userForm.control} name="username" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Login <span className="text-destructive">*</span></FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="login123" autoComplete="off" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={userForm.control} name="password" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    Parol {!editingUser && <span className="text-destructive">*</span>}
-                    {editingUser && <span className="text-muted-foreground text-xs ml-1">(o'zgartirmasangiz bo'sh qoldiring)</span>}
-                  </FormLabel>
-                  <FormControl>
-                    <div className="relative">
-                      <Input
-                        {...field}
-                        type={showPassword ? "text" : "password"}
-                        placeholder="Kamida 6 ta belgi"
-                        autoComplete="new-password"
-                      />
-                      <Button type="button" variant="ghost" size="icon"
-                        className="absolute right-0 top-0 h-full px-3"
-                        onClick={() => setShowPassword(!showPassword)}>
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={userForm.control} name="role" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Rol <span className="text-destructive">*</span></FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder="Rol tanlang" /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="admin">Admin</SelectItem>
-                        <SelectItem value="operator">Operator</SelectItem>
-                        <SelectItem value="teacher">O'qituvchi</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={userForm.control} name="status" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Holat</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="active">Faol</SelectItem>
-                        <SelectItem value="inactive">Faol emas</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-              <FormField control={userForm.control} name="phone" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Telefon</FormLabel>
-                  <FormControl><Input {...field} placeholder="+998901234567" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowUserDialog(false)}>Bekor qilish</Button>
-                <Button type="submit" disabled={createUser.isPending || updateUser.isPending}>
-                  {editingUser ? "Saqlash" : "Qo'shish"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deletingUser} onOpenChange={() => setDeletingUser(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>O'chirishni tasdiqlang</AlertDialogTitle>
-            <AlertDialogDescription>
-              "{deletingUser?.fullName}" foydalanuvchisini o'chirishni xohlaysizmi? Bu amalni qaytarib bo'lmaydi.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteUser} className="bg-destructive text-destructive-foreground">
-              O'chirish
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

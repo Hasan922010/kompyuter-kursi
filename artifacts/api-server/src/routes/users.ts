@@ -6,6 +6,13 @@ import bcrypt from "bcryptjs";
 
 const router = Router();
 const VALID_ROLES = new Set(["admin", "operator", "teacher"]);
+const VALID_STATUSES = new Set(["active", "inactive"]);
+
+function parseOptionalInt(val: unknown): number | null | "invalid" {
+  if (val === undefined || val === null || val === "") return null;
+  const n = Number(val);
+  return Number.isInteger(n) && n > 0 ? n : "invalid";
+}
 
 router.get("/", async (req, res) => {
   const search = req.query.search as string | undefined;
@@ -38,29 +45,37 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const { username, password, fullName, role, phone, status, teacherId } = req.body;
-  if (!username || !password || !fullName || !role) {
+  const { username, password, fullName, role, phone, status, teacherId } = req.body ?? {};
+  if (typeof username !== "string" || typeof password !== "string" || typeof fullName !== "string" || typeof role !== "string" || !username.trim() || !fullName.trim()) {
     return res.status(400).json({ error: "Majburiy maydonlar to'ldirilmagan" });
   }
   if (!VALID_ROLES.has(role)) {
     return res.status(400).json({ error: "Noto'g'ri rol" });
   }
+  if (status !== undefined && !VALID_STATUSES.has(status)) {
+    return res.status(400).json({ error: "Noto'g'ri holat" });
+  }
+  const parsedTeacherId = parseOptionalInt(teacherId);
+  if (parsedTeacherId === "invalid") {
+    return res.status(400).json({ error: "Noto'g'ri o'qituvchi ID" });
+  }
   if (password.length < 6) {
     return res.status(400).json({ error: "Parol kamida 6 ta belgidan iborat bo'lsin" });
   }
-  const existing = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.username, username));
+  const cleanUsername = username.trim();
+  const existing = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.username, cleanUsername));
   if (existing.length > 0) {
     return res.status(409).json({ error: "Bu login allaqachon band" });
   }
   const hashed = await bcrypt.hash(password, 10);
   const [user] = await db.insert(usersTable).values({
-    username,
+    username: cleanUsername,
     password: hashed,
-    fullName,
+    fullName: fullName.trim(),
     role,
-    phone: phone || null,
+    phone: typeof phone === "string" && phone.trim() ? phone.trim() : null,
     status: status || "active",
-    teacherId: teacherId ? parseInt(teacherId) : null,
+    teacherId: parsedTeacherId,
   }).returning({
     id: usersTable.id,
     username: usersTable.username,
@@ -75,7 +90,7 @@ router.post("/", async (req, res) => {
 });
 
 router.get("/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
   const [user] = await db.select({
     id: usersTable.id,
@@ -92,39 +107,55 @@ router.get("/:id", async (req, res) => {
 });
 
 router.put("/:id", async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   if (isNaN(id)) return res.status(400).json({ error: "Noto'g'ri ID" });
-  const { username, password, fullName, role, phone, status, teacherId } = req.body;
+  const { username, password, fullName, role, phone, status, teacherId } = req.body ?? {};
 
-  if (!fullName || !role) {
+  if (typeof fullName !== "string" || !fullName.trim() || typeof role !== "string") {
     return res.status(400).json({ error: "Majburiy maydonlar to'ldirilmagan" });
   }
   if (!VALID_ROLES.has(role)) {
     return res.status(400).json({ error: "Noto'g'ri rol" });
   }
+  if (status !== undefined && !VALID_STATUSES.has(status)) {
+    return res.status(400).json({ error: "Noto'g'ri holat" });
+  }
+  const parsedTeacherId = parseOptionalInt(teacherId);
+  if (parsedTeacherId === "invalid") {
+    return res.status(400).json({ error: "Noto'g'ri o'qituvchi ID" });
+  }
   if (id === req.authUser?.id && (role !== "admin" || status === "inactive")) {
     return res.status(400).json({ error: "O'zingizning admin huquqingizni yoki holatingizni o'chira olmaysiz" });
   }
 
-  // Check username uniqueness if changed
-  if (username) {
+  const cleanUsername = typeof username === "string" && username.trim() ? username.trim() : undefined;
+  if (cleanUsername) {
     const existing = await db.select({ id: usersTable.id }).from(usersTable)
-      .where(and(eq(usersTable.username, username), ne(usersTable.id, id)));
+      .where(and(eq(usersTable.username, cleanUsername), ne(usersTable.id, id)));
     if (existing.length > 0) {
       return res.status(409).json({ error: "Bu login allaqachon band" });
     }
   }
 
-  const updateData: any = {
-    fullName,
+  const updateData: {
+    fullName: string;
+    role: string;
+    phone: string | null;
+    status: string;
+    teacherId: number | null;
+    updatedAt: ReturnType<typeof sql>;
+    username?: string;
+    password?: string;
+  } = {
+    fullName: fullName.trim(),
     role,
-    phone: phone || null,
+    phone: typeof phone === "string" && phone.trim() ? phone.trim() : null,
     status: status || "active",
-    teacherId: teacherId ? parseInt(teacherId) : null,
+    teacherId: parsedTeacherId,
     updatedAt: sql`now()`,
   };
-  if (username) updateData.username = username;
-  if (password) {
+  if (cleanUsername) updateData.username = cleanUsername;
+  if (typeof password === "string" && password.length > 0) {
     if (password.length < 6) return res.status(400).json({ error: "Parol kamida 6 ta belgidan iborat bo'lsin" });
     updateData.password = await bcrypt.hash(password, 10);
   }

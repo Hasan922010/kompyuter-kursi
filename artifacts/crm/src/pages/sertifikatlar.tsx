@@ -21,6 +21,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { escapeHtml } from "@/lib/utils";
+import { apiJson } from "@/lib/api";
 
 type FilterType = "all" | "diploma" | "certificate" | "insufficient" | "age_above_14" | "age_14_or_under" | "graduated";
 
@@ -37,10 +38,8 @@ const FILTER_LABELS: Record<FilterType, string> = {
 async function uploadFile(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch("/api/upload", { method: "POST", body: form, credentials: "include" });
-  if (!res.ok) throw new Error("Yuklash muvaffaqiyatsiz");
-  const data = await res.json();
-  return data.url as string;
+  const data = await apiJson<{ url: string }>("/api/upload", { method: "POST", body: form });
+  return data.url;
 }
 
 function printWithTemplate(cert: any, templateUrl: string, orgName: string) {

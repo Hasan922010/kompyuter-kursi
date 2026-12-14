@@ -28,6 +28,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { uz } from "date-fns/locale";
+import { apiJson } from "@/lib/api";
 
 const UZBEK_MONTHS = [
   "Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun",
@@ -100,8 +101,7 @@ export default function Davomad() {
     setCleanupLoading(true);
     setCleanupPreview(null);
     try {
-      const res = await fetch("/api/attendance/cleanup-invalid", { credentials: "include" });
-      const json = await res.json();
+      const json = await apiJson<{ rows: any[]; total: number }>("/api/attendance/cleanup-invalid");
       setCleanupPreview(json);
     } catch {
       toast({ title: "Tekshirishda xatolik", variant: "destructive" });
@@ -114,15 +114,13 @@ export default function Davomad() {
   const handleRunCleanup = async () => {
     setCleanupRunning(true);
     try {
-      const res = await fetch("/api/attendance/cleanup-invalid", { method: "POST", credentials: "include" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Xatolik");
+      const json = await apiJson<{ deleted: number }>("/api/attendance/cleanup-invalid", { method: "POST" });
       toast({ title: `${json.deleted} ta noto'g'ri yozuv o'chirildi` });
       setCleanupOpen(false);
       queryClient.invalidateQueries({ queryKey: getGetStudentsQueryKey() });
       queryClient.invalidateQueries({ queryKey: getGetAttendanceQueryKey() });
-    } catch (e: any) {
-      toast({ title: e.message || "O'chirishda xatolik", variant: "destructive" });
+    } catch (e) {
+      toast({ title: e instanceof Error ? e.message : "O'chirishda xatolik", variant: "destructive" });
     } finally {
       setCleanupRunning(false);
     }
@@ -132,18 +130,14 @@ export default function Davomad() {
     if (!debtTeacherId || !debtShift || !debtMonth) return;
     setIsSyncing(true);
     try {
-      const res = await fetch("/api/attendance/sync-debt", {
+      const json = await apiJson<{ message?: string }>("/api/attendance/sync-debt", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ teacherId: Number(debtTeacherId), shift: debtShift, month: debtMonth }),
-        credentials: "include",
+        body: { teacherId: Number(debtTeacherId), shift: debtShift, month: debtMonth },
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Xatolik");
       toast({ title: json.message || "Qarzlar yangilandi" });
       queryClient.invalidateQueries({ queryKey: getGetStudentsQueryKey() });
-    } catch (e: any) {
-      toast({ title: e.message || "Sinxronlash xatosi", variant: "destructive" });
+    } catch (e) {
+      toast({ title: e instanceof Error ? e.message : "Sinxronlash xatosi", variant: "destructive" });
     } finally {
       setIsSyncing(false);
     }

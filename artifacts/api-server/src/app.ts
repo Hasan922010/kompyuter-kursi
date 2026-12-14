@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import session from "express-session";
@@ -90,6 +90,21 @@ app.use("/api", (req, res, next) => {
 });
 
 app.use("/api", router);
+
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  const e = err as { code?: string; status?: number; message?: string; name?: string };
+  req.log?.error({ err }, "Unhandled API error");
+  if (e?.name === "MulterError") {
+    const msg = e.code === "LIMIT_FILE_SIZE" ? "Fayl hajmi 5MB dan oshmasligi kerak" : "Fayl yuklash xatosi";
+    return res.status(400).json({ error: msg });
+  }
+  if (e?.code === "23505") return res.status(409).json({ error: "Bunday yozuv allaqachon mavjud" });
+  if (e?.code === "23503") return res.status(409).json({ error: "Bog'liq ma'lumot mavjudligi sababli bajarilmadi" });
+  if (e?.code === "22P02") return res.status(400).json({ error: "Noto'g'ri ma'lumot formati" });
+  const status = typeof e?.status === "number" && e.status >= 400 && e.status < 600 ? e.status : 500;
+  const message = status < 500 && e?.message ? e.message : "Ichki server xatosi";
+  return res.status(status).json({ error: message });
+});
 
 const staticDir =
   process.env.STATIC_DIR ||

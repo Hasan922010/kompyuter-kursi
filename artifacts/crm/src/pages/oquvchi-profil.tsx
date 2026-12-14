@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { formatMoney } from "@/lib/utils";
+import { apiJson } from "@/lib/api";
 
 function formatDate(d: string) {
   if (!d) return "—";
@@ -25,32 +26,32 @@ export default function OquvchiProfil() {
 
   const { data: student, isLoading: sLoad } = useQuery({
     queryKey: ["student", id],
-    queryFn: async () => { const r = await fetch(`/api/students/${id}`, { credentials: "include" }); return r.json(); },
+    queryFn: () => apiJson<any>(`/api/students/${id}`),
     enabled: !!id,
   });
   const { data: payments, isLoading: pLoad } = useQuery({
     queryKey: ["student-payments", id],
-    queryFn: async () => { const r = await fetch(`/api/payments?studentId=${id}&limit=100`, { credentials: "include" }); return r.json(); },
+    queryFn: () => apiJson<any>(`/api/payments?studentId=${id}&limit=100`),
     enabled: !!id,
   });
   const { data: attendance, isLoading: aLoad } = useQuery({
     queryKey: ["student-attendance", id],
-    queryFn: async () => { const r = await fetch(`/api/attendance/student/${id}?limit=200`, { credentials: "include" }); return r.json(); },
+    queryFn: () => apiJson<any>(`/api/attendance/student/${id}?limit=200`),
     enabled: !!id,
   });
   const { data: exams, isLoading: eLoad } = useQuery({
     queryKey: ["student-exams", id],
-    queryFn: async () => { const r = await fetch(`/api/exams?studentId=${id}`, { credentials: "include" }); return r.json(); },
+    queryFn: () => apiJson<any>(`/api/exams?studentId=${id}`),
     enabled: !!id,
   });
   const { data: historyData, isLoading: hLoad } = useQuery({
     queryKey: ["student-history", id],
-    queryFn: async () => { const r = await fetch(`/api/students/${id}/history`, { credentials: "include" }); return r.json(); },
+    queryFn: () => apiJson<any>(`/api/students/${id}/history`),
     enabled: !!id,
   });
   const { data: monthlyHistory, isLoading: periodsLoad } = useQuery({
     queryKey: ["student-monthly-history", id],
-    queryFn: async () => { const r = await fetch(`/api/students/${id}/monthly-history`, { credentials: "include" }); return r.json(); },
+    queryFn: () => apiJson<any>(`/api/students/${id}/monthly-history`),
     enabled: !!id,
     refetchOnWindowFocus: true,
   });

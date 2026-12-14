@@ -1,4 +1,5 @@
 import { useGetTeachers, useGetSettings } from "@workspace/api-client-react";
+import { apiJson } from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -36,11 +37,10 @@ export default function Jadval() {
 
   const { data: studentsData, isLoading } = useQuery({
     queryKey: ["students-schedule", teacherFilter],
-    queryFn: async () => {
+    queryFn: () => {
       const params = new URLSearchParams({ limit: "500", status: "active" });
       if (teacherFilter !== "all") params.set("teacherId", teacherFilter);
-      const res = await fetch(`/api/students?${params}`, { credentials: "include" });
-      return res.json();
+      return apiJson<{ data: any[] }>(`/api/students?${params}`);
     },
   });
 

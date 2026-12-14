@@ -15,6 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/contexts/AuthContext";
+import { apiJson } from "@/lib/api";
 
 const userSchema = z.object({
   username: z.string().min(3, "Login kamida 3 ta belgi"),
@@ -33,11 +34,10 @@ const ROLES = [
   { value: "teacher", label: "O'qituvchi", color: "bg-green-500" },
 ];
 
-const fetchUsers = async (search?: string) => {
+const fetchUsers = (search?: string) => {
   const params = new URLSearchParams();
   if (search) params.set("search", search);
-  const res = await fetch(`/api/users?${params}`, { credentials: "include" });
-  return res.json();
+  return apiJson<{ data: any[]; total: number }>(`/api/users?${params}`);
 };
 
 export default function Foydalanuvchilar() {
@@ -59,32 +59,21 @@ export default function Foydalanuvchilar() {
   const watchedRole = form.watch("role");
 
   const createMutation = useMutation({
-    mutationFn: async (data: UserForm) => {
-      const res = await fetch("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(data) });
-      if (!res.ok) throw new Error((await res.json()).error);
-      return res.json();
-    },
+    mutationFn: (data: UserForm) => apiJson("/api/users", { method: "POST", body: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["users"] }); setOpen(false); form.reset(); toast({ title: "Foydalanuvchi qo'shildi" }); },
-    onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: UserForm }) => {
-      const res = await fetch(`/api/users/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(data) });
-      if (!res.ok) throw new Error((await res.json()).error);
-      return res.json();
-    },
+    mutationFn: ({ id, data }: { id: number; data: UserForm }) => apiJson(`/api/users/${id}`, { method: "PUT", body: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["users"] }); setOpen(false); setEditing(null); form.reset(); toast({ title: "Saqlandi" }); },
-    onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      const res = await fetch(`/api/users/${id}`, { method: "DELETE", credentials: "include" });
-      if (!res.ok) throw new Error((await res.json()).error);
-    },
+    mutationFn: (id: number) => apiJson(`/api/users/${id}`, { method: "DELETE" }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["users"] }); toast({ title: "O'chirildi" }); },
-    onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const handleEdit = (u: any) => {

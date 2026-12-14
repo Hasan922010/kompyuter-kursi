@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { escapeHtml, formatMoney } from "@/lib/utils";
+import { apiJson } from "@/lib/api";
 
 function thisMonthStr() {
   const d = new Date();
@@ -58,10 +59,7 @@ export default function Hisobotlar() {
 
   const { data: monthlyBilling, isLoading: billingLoading } = useQuery({
     queryKey: ["students-billing", billingMonth],
-    queryFn: async () => {
-      const r = await fetch(`/api/reports/students-billing?month=${billingMonth}`, { credentials: "include" });
-      return r.json();
-    },
+    queryFn: () => apiJson<any>(`/api/reports/students-billing?month=${billingMonth}`),
     enabled: !!billingMonth,
   });
 

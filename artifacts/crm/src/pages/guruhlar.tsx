@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useGetTeachers, useGetCourses, useGetSettings } from "@workspace/api-client-react";
+import { apiJson } from "@/lib/api";
 import { Plus, Pencil, Trash2, Users, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,11 +35,10 @@ const groupSchema = z.object({
 });
 type GroupForm = z.infer<typeof groupSchema>;
 
-const fetchGroups = async (search?: string) => {
+const fetchGroups = (search?: string) => {
   const params = new URLSearchParams();
   if (search) params.set("search", search);
-  const res = await fetch(`/api/groups?${params}`, { credentials: "include" });
-  return res.json();
+  return apiJson<{ data: any[]; total: number }>(`/api/groups?${params}`);
 };
 
 export default function Guruhlar() {
@@ -63,30 +63,21 @@ export default function Guruhlar() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: GroupForm) => {
-      const res = await fetch("/api/groups", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(data) });
-      if (!res.ok) throw new Error((await res.json()).error);
-      return res.json();
-    },
+    mutationFn: (data: GroupForm) => apiJson("/api/groups", { method: "POST", body: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["groups"] }); setOpen(false); form.reset(); toast({ title: "Guruh qo'shildi" }); },
-    onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: GroupForm }) => {
-      const res = await fetch(`/api/groups/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(data) });
-      if (!res.ok) throw new Error((await res.json()).error);
-      return res.json();
-    },
+    mutationFn: ({ id, data }: { id: number; data: GroupForm }) => apiJson(`/api/groups/${id}`, { method: "PUT", body: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["groups"] }); setOpen(false); setEditing(null); form.reset(); toast({ title: "Saqlandi" }); },
-    onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      await fetch(`/api/groups/${id}`, { method: "DELETE", credentials: "include" });
-    },
+    mutationFn: (id: number) => apiJson(`/api/groups/${id}`, { method: "DELETE" }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["groups"] }); toast({ title: "O'chirildi" }); },
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const handleEdit = (g: any) => {

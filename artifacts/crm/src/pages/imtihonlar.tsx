@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useGetStudents } from "@workspace/api-client-react";
+import { apiJson } from "@/lib/api";
 import { Plus, Pencil, Trash2, ClipboardList, Search, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,12 +28,11 @@ const examSchema = z.object({
 });
 type ExamForm = z.infer<typeof examSchema>;
 
-const fetchExams = async (search?: string, studentId?: number) => {
+const fetchExams = (search?: string, studentId?: number) => {
   const params = new URLSearchParams();
   if (search) params.set("search", search);
   if (studentId) params.set("studentId", String(studentId));
-  const res = await fetch(`/api/exams?${params}`, { credentials: "include" });
-  return res.json();
+  return apiJson<{ data: any[]; total: number }>(`/api/exams?${params}`);
 };
 
 function getGrade(pct: number) {
@@ -60,28 +60,21 @@ export default function Imtihonlar() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: ExamForm) => {
-      const res = await fetch("/api/exams", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(data) });
-      if (!res.ok) throw new Error((await res.json()).error);
-      return res.json();
-    },
+    mutationFn: (data: ExamForm) => apiJson("/api/exams", { method: "POST", body: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["exams"] }); setOpen(false); form.reset(); toast({ title: "Imtihon qo'shildi" }); },
-    onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: ExamForm }) => {
-      const res = await fetch(`/api/exams/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(data) });
-      if (!res.ok) throw new Error((await res.json()).error);
-      return res.json();
-    },
+    mutationFn: ({ id, data }: { id: number; data: ExamForm }) => apiJson(`/api/exams/${id}`, { method: "PUT", body: data }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["exams"] }); setOpen(false); setEditing(null); form.reset(); toast({ title: "Saqlandi" }); },
-    onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => { await fetch(`/api/exams/${id}`, { method: "DELETE", credentials: "include" }); },
+    mutationFn: (id: number) => apiJson(`/api/exams/${id}`, { method: "DELETE" }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["exams"] }); toast({ title: "O'chirildi" }); },
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
   const handleEdit = (e: any) => {
