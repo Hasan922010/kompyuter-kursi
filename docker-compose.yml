@@ -2,6 +2,12 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - shared_buffers=256MB
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kompyuter_kursi}
       POSTGRES_USER: ${POSTGRES_USER:-crm}

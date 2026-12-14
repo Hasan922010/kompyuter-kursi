@@ -1,9 +1,8 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { attendanceTable, studentsTable, coursesTable } from "@workspace/db";
+import { attendanceTable, studentsTable, coursesTable, studentPeriodsTable } from "@workspace/db";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { SaveAttendanceBody, BulkSaveAttendanceBody } from "@workspace/api-zod";
-import { findPeriodForDate } from "./periods";
 import { computeStudentBalance, fetchStudentBalances, isWeekday, normalizeDateInput } from "../lib/billing";
 import { canAccessStudent, requireAnyPermission, requirePermission, resolveScopedTeacherId } from "../middlewares/auth";
 
@@ -82,7 +81,7 @@ router.post("/", requirePermission("davomad", "canCreate"), async (req, res) => 
   }
 
   const studentIds = records.map(r => r.studentId);
-  const [studentStarts, existingRows] = studentIds.length > 0
+  const [studentStarts, existingRows, periodRows] = studentIds.length > 0
     ? await Promise.all([
         db
           .select({ id: studentsTable.id, startDate: studentsTable.startDate, teacherId: studentsTable.teacherId })
@@ -98,12 +97,23 @@ router.post("/", requirePermission("davomad", "canCreate"), async (req, res) => 
               eq(attendanceTable.shift, shift),
             ),
           ),
+        db
+          .select({ id: studentPeriodsTable.id, studentId: studentPeriodsTable.studentId })
+          .from(studentPeriodsTable)
+          .where(
+            and(
+              inArray(studentPeriodsTable.studentId, studentIds),
+              sql`${studentPeriodsTable.startDate} <= ${dateStr}`,
+              sql`${studentPeriodsTable.endDate} > ${dateStr}`,
+            ),
+          ),
       ])
-    : [[], []];
+    : [[], [], []];
 
   const startDateMap = new Map(studentStarts.map(s => [s.id, s.startDate as string]));
   const studentTeacherMap = new Map(studentStarts.map(s => [s.id, s.teacherId]));
   const existingMap = new Map(existingRows.map(r => [r.studentId, r]));
+  const periodMap = new Map(periodRows.map(p => [p.studentId, p.id]));
   const scopedTeacherId = resolveScopedTeacherId(req.authUser, undefined);
 
   for (const record of records) {
@@ -111,7 +121,7 @@ router.post("/", requirePermission("davomad", "canCreate"), async (req, res) => 
     const studentStart = startDateMap.get(record.studentId);
     if (studentStart && dateStr < studentStart) continue;
 
-    const periodId = await findPeriodForDate(record.studentId, dateStr).catch(() => null);
+    const periodId = periodMap.get(record.studentId) ?? null;
     const existing = existingMap.get(record.studentId);
 
     if (existing) {
@@ -433,17 +443,35 @@ router.post("/bulk", requirePermission("davomad", "canCreate"), async (req, res)
     return res.json({ savedDays: 0, savedRecords: 0 });
   }
 
-  const existingRows = await db
-    .select({ studentId: attendanceTable.studentId, date: attendanceTable.date })
-    .from(attendanceTable)
-    .where(
-      and(
-        inArray(attendanceTable.studentId, students.map(s => s.id)),
-        inArray(attendanceTable.date, validDays),
-        eq(attendanceTable.shift, shift),
+  const studentIds = students.map(s => s.id);
+  const [existingRows, allPeriods] = await Promise.all([
+    db
+      .select({ studentId: attendanceTable.studentId, date: attendanceTable.date })
+      .from(attendanceTable)
+      .where(
+        and(
+          inArray(attendanceTable.studentId, studentIds),
+          inArray(attendanceTable.date, validDays),
+          eq(attendanceTable.shift, shift),
+        ),
       ),
-    );
+    db
+      .select({
+        id: studentPeriodsTable.id,
+        studentId: studentPeriodsTable.studentId,
+        startDate: studentPeriodsTable.startDate,
+        endDate: studentPeriodsTable.endDate,
+      })
+      .from(studentPeriodsTable)
+      .where(inArray(studentPeriodsTable.studentId, studentIds)),
+  ]);
   const existingSet = new Set(existingRows.map(r => `${r.studentId}:${r.date}`));
+  const periodsByStudent = new Map<number, typeof allPeriods>();
+  for (const p of allPeriods) {
+    const list = periodsByStudent.get(p.studentId) ?? [];
+    list.push(p);
+    periodsByStudent.set(p.studentId, list);
+  }
 
   let savedRecords = 0;
   for (const day of validDays) {
@@ -451,7 +479,8 @@ router.post("/bulk", requirePermission("davomad", "canCreate"), async (req, res)
       if (student.startDate && day < student.startDate) continue;
       if (existingSet.has(`${student.id}:${day}`)) continue;
 
-      const periodId = await findPeriodForDate(student.id, day).catch(() => null);
+      const periodId =
+        periodsByStudent.get(student.id)?.find(p => p.startDate <= day && p.endDate > day)?.id ?? null;
       await db.insert(attendanceTable).values({
         studentId: student.id,
         periodId,

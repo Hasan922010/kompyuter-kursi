@@ -69,7 +69,7 @@ export async function syncPeriods(studentId: number): Promise<void> {
     }
   }
   if (toInsert.length > 0) {
-    await db.insert(studentPeriodsTable).values(toInsert);
+    await db.insert(studentPeriodsTable).values(toInsert).onConflictDoNothing();
   }
 
   // Fetch all periods, attendance, and payments for this student once (eliminates N+1)
@@ -130,26 +130,44 @@ export async function syncPeriods(studentId: number): Promise<void> {
       periodStatus: newStatus,
     });
 
-    await db
-      .update(studentPeriodsTable)
-      .set({
-        basePaymentAmount: String(baseFee),
-        previousDebtAmount: String(prevDebt),
-        previousCreditAmount: String(prevCredit),
-        requiredPaymentAmount: String(required),
-        attendancePresentCount: presentCount,
-        attendanceExcusedCount: excusedCount,
-        attendanceAbsentCount: absentCount,
-        totalSessions,
-        totalHours: String(totalHours),
-        paidAmount: String(paidAmount),
-        debtAmount: String(debt),
-        creditAmount: String(credit),
-        paymentStatus,
-        status: newStatus,
-        updatedAt: new Date(),
-      })
-      .where(eq(studentPeriodsTable.id, period.id));
+    const unchanged =
+      parseFloat(period.basePaymentAmount as string) === baseFee &&
+      parseFloat(period.previousDebtAmount as string) === prevDebt &&
+      parseFloat(period.previousCreditAmount as string) === prevCredit &&
+      parseFloat(period.requiredPaymentAmount as string) === required &&
+      period.attendancePresentCount === presentCount &&
+      period.attendanceExcusedCount === excusedCount &&
+      period.attendanceAbsentCount === absentCount &&
+      period.totalSessions === totalSessions &&
+      parseFloat(period.totalHours as string) === totalHours &&
+      parseFloat(period.paidAmount as string) === paidAmount &&
+      parseFloat(period.debtAmount as string) === debt &&
+      parseFloat(period.creditAmount as string) === credit &&
+      period.paymentStatus === paymentStatus &&
+      period.status === newStatus;
+
+    if (!unchanged) {
+      await db
+        .update(studentPeriodsTable)
+        .set({
+          basePaymentAmount: String(baseFee),
+          previousDebtAmount: String(prevDebt),
+          previousCreditAmount: String(prevCredit),
+          requiredPaymentAmount: String(required),
+          attendancePresentCount: presentCount,
+          attendanceExcusedCount: excusedCount,
+          attendanceAbsentCount: absentCount,
+          totalSessions,
+          totalHours: String(totalHours),
+          paidAmount: String(paidAmount),
+          debtAmount: String(debt),
+          creditAmount: String(credit),
+          paymentStatus,
+          status: newStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(studentPeriodsTable.id, period.id));
+    }
 
     prevDebt = debt;
     prevCredit = credit;

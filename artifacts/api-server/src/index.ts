@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { pool } from "@workspace/db";
 
 const rawPort = process.env["PORT"] ?? "8080";
 const port = Number(rawPort);
@@ -18,5 +19,9 @@ const server = app.listen(port, (err) => {
 });
 
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
-  process.on(sig, () => server.close(() => process.exit(0)));
+  process.on(sig, () => {
+    server.close(() => {
+      pool.end().finally(() => process.exit(0));
+    });
+  });
 }
